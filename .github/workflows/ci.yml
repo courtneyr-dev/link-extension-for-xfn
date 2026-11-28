@@ -143,3 +143,85 @@ jobs:
 
       - name: Audit dependencies
         run: composer audit
+
+  minimums:
+    name: Read declared minimums
+    runs-on: ubuntu-24.04
+    outputs:
+      php: ${{ steps.read.outputs.php }}
+      wp: ${{ steps.read.outputs.wp }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Read Requires PHP and Requires at least from link-extension-for-xfn.php
+        id: read
+        run: |
+          php=$(sed -nE 's/^[[:space:]*]*Requires PHP:[[:space:]]*([0-9.]+).*/\1/p' link-extension-for-xfn.php | head -n 1)
+          wp=$(sed -nE 's/^[[:space:]*]*Requires at least:[[:space:]]*([0-9.]+).*/\1/p' link-extension-for-xfn.php | head -n 1)
+          if [ -z "$php" ] || [ -z "$wp" ]; then
+            echo "::error file=link-extension-for-xfn.php::Plugin header is missing Requires PHP or Requires at least"
+            exit 1
+          fi
+          echo "Declared minimum: PHP $php, WordPress $wp"
+          echo "php=$php" >> "$GITHUB_OUTPUT"
+          echo "wp=$wp" >> "$GITHUB_OUTPUT"
+
+  minimum-runtime:
+    name: Minimum runtime (PHP ${{ needs.minimums.outputs.php }}, WP ${{ needs.minimums.outputs.wp }})
+    needs: minimums
+    runs-on: ubuntu-latest
+    env:
+      MIN_PHP: ${{ needs.minimums.outputs.php }}
+      MIN_WP: ${{ needs.minimums.outputs.wp }}
+
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: wordpress_test
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=5
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ needs.minimums.outputs.php }}
+          tools: composer
+          extensions: mysqli
+          coverage: none
+
+      - name: Confirm PHP is the declared minimum
+        run: |
+          echo "Running PHP $(php -r 'echo PHP_VERSION;'), declared minimum $MIN_PHP"
+          [ "$(php -r 'echo PHP_MAJOR_VERSION . "." . PHP_MINOR_VERSION;')" = "$MIN_PHP" ]
+
+      - name: Install dependencies
+        run: composer install --prefer-dist --no-progress
+
+      - name: Install WP test suite
+        run: bash bin/install-wp-tests.sh wordpress_test root root 127.0.0.1 "$MIN_WP" true
+        env:
+          WP_TESTS_DIR: /tmp/wordpress-tests-lib
+
+      - name: Confirm WordPress is the declared minimum
+        run: |
+          installed=$(php -r 'include "/tmp/wordpress/wp-includes/version.php"; echo $wp_version;')
+          echo "Running WordPress $installed, declared minimum $MIN_WP"
+          case "$installed" in
+            "$MIN_WP" | "$MIN_WP".*) ;;
+            *) echo "::error::WordPress $installed is not the declared minimum $MIN_WP"; exit 1 ;;
+          esac
+
+      - name: Run unit tests
+        run: composer test:unit
+
+      - name: Run integration tests
+        run: composer test:integration
