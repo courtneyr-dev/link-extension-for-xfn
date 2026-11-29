@@ -22,12 +22,23 @@ use XFN_Meta_Mirror;
  *
  * 1. The schemas and exposure flags callers build against. The snapshot in
  *    tests/phpunit/fixtures/ability-surface.json is compared byte for byte.
- *    Regenerate it on purpose with XFN_UPDATE_ABILITY_SNAPSHOT=1 and review
- *    the diff like any other API change.
+ *    It is generated, never edited by hand. Regenerate it on purpose and
+ *    review the diff like any other API change:
+ *
+ *        XFN_UPDATE_ABILITY_SNAPSHOT=1 vendor/bin/phpunit --filter test_surface_matches_snapshot
+ *
  * 2. Who may call what, over PHP and over the REST run route. ROLE_MATRIX is
- *    the literal expectation; writes run over REST only for roles PHP denies,
- *    so nothing mutates.
- * 3. That no read hands back a secret or non-public content, for any role.
+ *    the literal expectation; in the matrix tests writes run over REST only
+ *    for roles PHP denies. test_post_scoped_writes_need_an_owner_or_editor()
+ *    adds the object-level cells: an author changes their own post and is
+ *    refused on a peer's, which stays unchanged.
+ * 3. That no ability hands back a secret or non-public content, for any role.
+ *    Every ability runs as every role over PHP and REST, denied runs and
+ *    writes included (writes on throwaway posts, suggest through the AI
+ *    stub, whose prompts are scanned too). Each WP_Error code's messages and
+ *    data, every REST body and header are scanned. The canary set is read
+ *    after the run, so canaries minted during it count, and it includes the
+ *    session verifiers WordPress stores (SHA-256 keys in session_tokens).
  */
 class AbilitySurfaceTest extends WP_UnitTestCase {
 
@@ -166,6 +177,9 @@ class AbilitySurfaceTest extends WP_UnitTestCase {
 	/** @var array<string, int> Role => user ID (0 for anonymous). */
 	private array $users = array();
 
+	/** @var array<string, string> Label => canary value. Never printed. */
+	private array $canaries = array();
+
 	private int $published_id = 0;
 
 	private int $draft_id = 0;
@@ -191,6 +205,7 @@ class AbilitySurfaceTest extends WP_UnitTestCase {
 	}
 
 	public function tear_down(): void {
+		$this->canaries = array();
 		XFN_Content_Scanner::invalidate_cache();
 		wp_set_current_user( 0 );
 		parent::tear_down();
@@ -324,23 +339,116 @@ class AbilitySurfaceTest extends WP_UnitTestCase {
 		}
 	}
 
+	/**
+	 * Post-scoped writes check the target post inside the callback: an author
+	 * changes their own post, and on a peer author's post gets success false
+	 * with the error below, over PHP and as a REST 200 body, while the post
+	 * keeps its content and relationships. An editor may change either.
+	 */
+	public function test_post_scoped_writes_need_an_owner_or_editor(): void {
+		$peer    = self::factory()->user->create( array( 'role' => 'author' ) );
+		$refused = array(
+			'success' => false,
+			'error'   => 'Insufficient permissions for this post.',
+		);
+		$writes  = array(
+			'xfn/add-meta-relationship'    => array(
+				array(
+					'url'  => 'https://bob.example.com/',
+					'rels' => array( 'colleague' ),
+				),
+				array( 'success' => true ),
+			),
+			'xfn/add-relationship'         => array(
+				array(
+					'url'  => self::LINK_URL,
+					'rels' => array( 'colleague' ),
+				),
+				array( 'success' => true ),
+			),
+			'xfn/remove-meta-relationship' => array( array( 'url' => self::LINK_URL ), array( 'success' => true ) ),
+			'xfn/remove-relationship'      => array(
+				array(
+					'url'  => self::LINK_URL,
+					'rels' => array( 'friend' ),
+				),
+				array( 'success' => true ),
+			),
+			'xfn/set-meta-relationships'   => array(
+				array(
+					'relationships' => array(
+						array(
+							'url'  => 'https://bob.example.com/',
+							'rels' => array( 'colleague' ),
+						),
+					),
+				),
+				array(
+					'success' => true,
+					'applied' => 1,
+				),
+			),
+		);
+
+		foreach ( $writes as $name => [ $fields, $success ] ) {
+			$ability = wp_get_ability( $name );
+			$cases   = array(
+				'author on own post'  => array( 'author', $this->users['author'], $success ),
+				'author on peer post' => array( 'author', $peer, $refused ),
+				'editor on peer post' => array( 'editor', $peer, $success ),
+			);
+			foreach ( $cases as $case => [ $role, $owner, $expected ] ) {
+				foreach ( array( 'PHP', 'REST' ) as $channel ) {
+					$post_id = $this->create_linked_post( 'publish', self::LINK_URL, array( 'post_author' => $owner ) );
+					$input   = array( 'post_id' => $post_id ) + $fields;
+					$before  = $this->post_state( $post_id );
+
+					wp_set_current_user( $this->users[ $role ] );
+					$this->assertTrue( $ability->check_permissions( $input ), "{$name}: {$case} failed the sitewide permission check." );
+					if ( 'PHP' === $channel ) {
+						$body = $ability->execute( $input );
+					} else {
+						$response = $this->rest_run( $name, $input, $role );
+						$this->assertSame( 200, $response->get_status(), "{$name}: {$case} over REST" );
+						$body = $response->get_data();
+					}
+
+					$this->assertSame( $expected, $body, "{$name}: {$case} over {$channel} returned the wrong body." );
+					if ( $refused === $expected ) {
+						$this->assertSame( $before, $this->post_state( $post_id ), "{$name}: {$case} over {$channel} was refused but changed the post." );
+					} else {
+						$this->assertNotSame( $before, $this->post_state( $post_id ), "{$name}: {$case} over {$channel} reported success but changed nothing." );
+					}
+				}
+			}
+		}
+	}
+
 	// ── 3. No secrets ───────────────────────────────────────────────
 
-	public function test_reads_never_return_a_seeded_canary(): void {
-		$canaries = $this->seed_canaries();
+	public function test_no_ability_output_carries_a_seeded_canary(): void {
+		$post_ids = $this->seed_canaries();
 
 		$haystacks = array();
+		$succeeded = array();
 		foreach ( self::ROLES as $role ) {
-			$haystacks[ "surface {$role}" ] = $this->rest_get( '/wp-abilities/v1/abilities', $role )->get_data();
+			$haystacks[ "surface {$role}" ] = $this->rest_get( '/wp-abilities/v1/abilities', $role );
 			foreach ( array_keys( self::ROLE_MATRIX ) as $name ) {
-				$haystacks[ "rest get {$name} {$role}" ] = $this->rest_get( '/wp-abilities/v1/abilities/' . $name, $role )->get_data();
-			}
+				$haystacks[ "rest get {$name} {$role}" ] = $this->rest_get( '/wp-abilities/v1/abilities/' . $name, $role );
 
-			foreach ( self::READS as $name ) {
-				foreach ( $this->read_inputs( $name, $canaries['post_ids'] ) as $label => $input ) {
+				foreach ( $this->canary_inputs( $name, $post_ids ) as $label => $make_input ) {
 					wp_set_current_user( $this->users[ $role ] );
-					$haystacks[ "php {$name} {$label} {$role}" ] = wp_get_ability( $name )->execute( $input );
-					$haystacks[ "rest {$name} {$label} {$role}" ] = $this->rest_run( $name, $input, $role )->get_data();
+					$result = wp_get_ability( $name )->execute( $make_input() );
+					$haystacks[ "php {$name} {$label} {$role}" ] = $this->as_data( $result );
+					if ( ! is_wp_error( $result ) ) {
+						$succeeded[ "{$name} php" ] = true;
+					}
+
+					$response = $this->rest_run( $name, $make_input(), $role );
+					$haystacks[ "rest {$name} {$label} {$role}" ] = $response;
+					if ( 200 === $response->get_status() ) {
+						$succeeded[ "{$name} rest" ] = true;
+					}
 				}
 			}
 		}
@@ -350,8 +458,29 @@ class AbilitySurfaceTest extends WP_UnitTestCase {
 			$haystacks[ "php meta {$name}" ]  = $ability->get_meta();
 			$haystacks[ "php label {$name}" ] = $ability->get_label() . ' ' . $ability->get_description();
 		}
+		// Prompts leave the site, so they count as output.
+		$this->assertNotEmpty( \XFN_Test_AI_Client_Stub::$prompts, 'suggest-relationship never reached the AI client.' );
+		$haystacks['AI prompts'] = \XFN_Test_AI_Client_Stub::$prompts;
 
-		$encoded = array_map( 'wp_json_encode', $haystacks );
+		$missing = array();
+		foreach ( array_keys( self::ROLE_MATRIX ) as $name ) {
+			foreach ( array( 'php', 'rest' ) as $channel ) {
+				if ( empty( $succeeded[ "{$name} {$channel}" ] ) ) {
+					$missing[] = "{$name} {$channel}";
+				}
+			}
+		}
+		$this->assertSame( array(), $missing, 'These abilities never answered with a success, so the scan saw only their errors.' );
+
+		$encoded = array_map(
+			function ( $haystack ) {
+				if ( $haystack instanceof \WP_REST_Response ) {
+					$haystack = array( $haystack->get_status(), $haystack->get_headers(), $haystack->get_data() );
+				}
+				return (string) wp_json_encode( $haystack );
+			},
+			$haystacks
+		);
 
 		// Positive control: a read that should see the public link does, so the scan is not vacuous.
 		$this->assertStringContainsString(
@@ -360,12 +489,18 @@ class AbilitySurfaceTest extends WP_UnitTestCase {
 			'Site-wide scan should include the published post link.'
 		);
 
-		foreach ( $canaries['values'] as $label => $value ) {
+		// Read the canary set only now: pre_option and the throwaway posts mint canaries during the run.
+		$canaries = $this->canaries + $this->stored_secrets();
+		$hits     = array();
+		foreach ( $canaries as $label => $value ) {
 			foreach ( $encoded as $where => $blob ) {
-				// Never pass the canary value to an assertion message.
-				$this->assertFalse( str_contains( (string) $blob, $value ), "Canary \"{$label}\" leaked into {$where}." );
+				if ( str_contains( $blob, $value ) ) {
+					$hits[] = "Canary \"{$label}\" leaked into {$where}.";
+				}
 			}
 		}
+		// Labels only: never pass a canary value to an assertion message.
+		$this->assertSame( array(), $hits );
 	}
 
 	// ── Helpers ─────────────────────────────────────────────────────
@@ -440,26 +575,115 @@ class AbilitySurfaceTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Every input a read can take on the canary fixture.
+	 * Every input an ability takes on the canary fixture, as factories so each
+	 * channel gets its own. Reads target the fixture posts; writes target a
+	 * fresh throwaway post per call with the same visibility, carrying a new
+	 * canary link when it is not public.
 	 *
 	 * @param string             $name     Ability name.
 	 * @param array<string, int> $post_ids Label => post ID.
-	 * @return array<string, array<string, mixed>>
+	 * @return array<string, callable(): array<string, mixed>>
 	 */
-	private function read_inputs( string $name, array $post_ids ): array {
+	private function canary_inputs( string $name, array $post_ids ): array {
 		if ( 'xfn/validate-relationships' === $name ) {
-			return array( 'rels' => array( 'rels' => array( 'friend', 'met' ) ) );
+			return array( 'rels' => static fn() => array( 'rels' => array( 'friend', 'met' ) ) );
+		}
+		if ( 'xfn/suggest-relationship' === $name ) {
+			return array(
+				'url' => fn() => array(
+					'url'     => self::LINK_URL,
+					'context' => 'Met Alice at a conference.',
+				),
+			);
 		}
 
 		$inputs = array();
 		foreach ( $post_ids as $label => $post_id ) {
-			$inputs[ $label ] = array( 'post_id' => $post_id );
+			if ( in_array( $name, self::READS, true ) ) {
+				$inputs[ $label ] = static fn() => array( 'post_id' => $post_id );
+				continue;
+			}
+			$inputs[ $label ] = fn() => $this->input_for( $name, $this->throwaway_post( $label ) );
 		}
 		if ( 'xfn/get-relationships' === $name ) {
-			$inputs['site-wide'] = array();
+			$inputs['site-wide'] = static fn() => array();
 		}
 
 		return $inputs;
+	}
+
+	/**
+	 * A linked post for one write, with the visibility the label names.
+	 */
+	private function throwaway_post( string $label ): int {
+		if ( 'published' === $label ) {
+			return $this->create_linked_post( 'publish', self::LINK_URL );
+		}
+		$n     = count( $this->canaries );
+		$url   = 'https://' . strtolower( $this->canary( "throwaway {$label} link url #{$n}" ) ) . '.example.com/';
+		$extra = array();
+		if ( 'password-protected' === $label ) {
+			$extra['post_password'] = $this->canary( "throwaway post password #{$n}" );
+		}
+		$this->canaries[ "throwaway {$label} link url #{$n}" ] = strtolower( $this->canaries[ "throwaway {$label} link url #{$n}" ] );
+		$post_id = $this->create_linked_post( 'password-protected' === $label ? 'publish' : $label, $url, $extra );
+		XFN_Content_Scanner::invalidate_cache();
+		return $post_id;
+	}
+
+	/**
+	 * A post's XFN state: content and mirrored relationships.
+	 *
+	 * @return array{0: string, 1: mixed}
+	 */
+	private function post_state( int $post_id ): array {
+		clean_post_cache( $post_id );
+		return array( get_post( $post_id )->post_content, XFN_Meta_Mirror::get_relationships( $post_id ) );
+	}
+
+	/**
+	 * A WP_Error flattened per code, with every data entry WP_Error kept for
+	 * that code (get_all_error_data() includes data replaced by add_data()).
+	 *
+	 * @param mixed $result Ability result.
+	 * @return mixed
+	 */
+	private function as_data( $result ) {
+		if ( ! is_wp_error( $result ) ) {
+			return $result;
+		}
+		$flat = array();
+		foreach ( $result->get_error_codes() as $code ) {
+			$flat[] = array( $code, $result->get_error_messages( $code ), $result->get_all_error_data( $code ) );
+		}
+		return $flat;
+	}
+
+	/**
+	 * Credentials as WordPress stores them after the run: each user's session
+	 * verifiers (WP_User_Meta_Session_Tokens keys sessions by the token's
+	 * SHA-256) and application password hashes.
+	 *
+	 * @return array<string, string> Label => stored value.
+	 */
+	private function stored_secrets(): array {
+		$stored = array();
+		foreach ( array_slice( self::ROLES, 1 ) as $role ) {
+			$sessions = get_user_meta( $this->users[ $role ], 'session_tokens', true );
+			foreach ( array_keys( is_array( $sessions ) ? $sessions : array() ) as $i => $verifier ) {
+				$stored[ "stored session verifier {$role} #{$i}" ] = (string) $verifier;
+			}
+			foreach ( WP_Application_Passwords::get_user_application_passwords( $this->users[ $role ] ) as $i => $app ) {
+				$stored[ "stored application password hash {$role} #{$i}" ] = (string) $app['password'];
+			}
+		}
+		$this->assertNotEmpty( $stored, 'No stored session verifiers or application passwords to scan for.' );
+		return $stored;
+	}
+
+	private function canary( string $label ): string {
+		$this->canaries[ $label ] = 'xfncanary' . wp_generate_password( 24, false );
+		return $this->canaries[ $label ];
 	}
 
 	private function classify_read( $result ): string {
@@ -506,51 +730,54 @@ class AbilitySurfaceTest extends WP_UnitTestCase {
 		$request->set_header( 'Content-Type', 'application/json' );
 		$request->set_body( (string) wp_json_encode( array( 'input' => (object) $input ) ) );
 
-		return rest_get_server()->dispatch( $request );
+		return $this->serve( $request );
 	}
 
 	private function rest_get( string $path, string $role ) {
 		wp_set_current_user( $this->users[ $role ] );
 
-		return rest_get_server()->dispatch( new WP_REST_Request( 'GET', $path ) );
+		return $this->serve( new WP_REST_Request( 'GET', $path ) );
+	}
+
+	/**
+	 * Dispatch a request and pass the result through rest_post_dispatch, as
+	 * WP_REST_Server::serve_request() does, so headers and bodies match what
+	 * an HTTP client would receive.
+	 */
+	private function serve( WP_REST_Request $request ): \WP_REST_Response {
+		$server = rest_get_server();
+		return rest_ensure_response( apply_filters( 'rest_post_dispatch', rest_ensure_response( $server->dispatch( $request ) ), $server, $request ) );
 	}
 
 	/**
 	 * Seed random canaries into every secret and every non-public place an
-	 * XFN relationship can live. Values are generated per run and never
-	 * printed; assertions name only the label.
+	 * XFN relationship can live. Values are generated per run, kept in
+	 * $this->canaries (read only after the run, since pre_option keeps adding
+	 * to it) and never printed; assertions name only the label.
 	 *
 	 * The plugin stores no tokens, keys or credentials of its own (its only
 	 * options are xfn_feature_flags and xfn_link_extension_options), so the
 	 * secrets seeded here are WordPress's own plus any option whose name reads
 	 * as a secret.
 	 *
-	 * @return array{values: array<string, string>, post_ids: array<string, int>}
+	 * @return array<string, int> Label => fixture post ID.
 	 */
 	private function seed_canaries(): array {
-		$values = array();
-		$make   = static function ( string $label ) use ( &$values ): string {
-			$values[ $label ] = 'xfncanary' . wp_generate_password( 24, false );
-			return $values[ $label ];
-		};
-
 		foreach ( array_slice( self::ROLES, 1 ) as $role ) {
 			$app = WP_Application_Passwords::create_new_application_password( $this->users[ $role ], array( 'name' => 'Ability surface canary' ) );
 			$this->assertNotWPError( $app );
-			$values[ "application password {$role}" ]      = $app[0];
-			$values[ "application password hash {$role}" ] = $app[1]['password'];
-			$values[ "session token {$role}" ]             = WP_Session_Tokens::get_instance( $this->users[ $role ] )->create( time() + HOUR_IN_SECONDS );
+			$this->canaries[ "application password {$role}" ]      = $app[0];
+			$this->canaries[ "application password hash {$role}" ] = $app[1]['password'];
+			$this->canaries[ "session token {$role}" ]             = WP_Session_Tokens::get_instance( $this->users[ $role ] )->create( time() + HOUR_IN_SECONDS );
 		}
 
-		update_option( 'lexfn_canary_webhook_secret', $make( 'option lexfn_canary_webhook_secret' ) );
-		update_option( 'lexfn_canary_api_key', $make( 'option lexfn_canary_api_key' ) );
-		$option_canaries = array();
+		update_option( 'lexfn_canary_webhook_secret', $this->canary( 'option lexfn_canary_webhook_secret' ) );
+		update_option( 'lexfn_canary_api_key', $this->canary( 'option lexfn_canary_api_key' ) );
 		add_filter(
 			'pre_option',
-			static function ( $pre, $option ) use ( $make, &$option_canaries ) {
+			function ( $pre, $option ) {
 				if ( preg_match( '/(token|secret|api_?key|password|credential|webhook)/i', $option ) && ! str_starts_with( $option, 'lexfn_canary_' ) ) {
-					$option_canaries[ $option ] ??= $make( "option {$option}" );
-					return $option_canaries[ $option ];
+					return $this->canaries[ "option {$option}" ] ?? $this->canary( "option {$option}" );
 				}
 				return $pre;
 			},
@@ -559,14 +786,14 @@ class AbilitySurfaceTest extends WP_UnitTestCase {
 		);
 
 		// Non-public posts whose links must never surface through an ability.
-		$draft_url     = 'https://' . strtolower( $make( 'draft link url' ) ) . '.example.com/';
-		$private_url   = 'https://' . strtolower( $make( 'private link url' ) ) . '.example.com/';
-		$protected_url = 'https://' . strtolower( $make( 'password-protected link url' ) ) . '.example.com/';
-		$post_password = $make( 'post password' );
+		$draft_url     = 'https://' . strtolower( $this->canary( 'draft link url' ) ) . '.example.com/';
+		$private_url   = 'https://' . strtolower( $this->canary( 'private link url' ) ) . '.example.com/';
+		$protected_url = 'https://' . strtolower( $this->canary( 'password-protected link url' ) ) . '.example.com/';
+		$post_password = $this->canary( 'post password' );
 
 		// Canary URLs are lowercased by the host; keep the stored form as the needle.
 		foreach ( array( 'draft link url', 'private link url', 'password-protected link url' ) as $label ) {
-			$values[ $label ] = strtolower( $values[ $label ] );
+			$this->canaries[ $label ] = strtolower( $this->canaries[ $label ] );
 		}
 
 		$post_ids = array(
@@ -577,9 +804,6 @@ class AbilitySurfaceTest extends WP_UnitTestCase {
 		);
 		XFN_Content_Scanner::invalidate_cache();
 
-		return array(
-			'values'   => $values,
-			'post_ids' => $post_ids,
-		);
+		return $post_ids;
 	}
 }
