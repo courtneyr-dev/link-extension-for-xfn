@@ -224,16 +224,18 @@ jobs:
           # shellcheck disable=SC2016 # PHP, not the shell, expands $wp_version.
           installed=$(php -r 'include "/tmp/wordpress/wp-includes/version.php"; echo $wp_version;')
           echo "Running WordPress $installed, declared minimum $MIN_WP"
-          case "$installed" in
-            "$MIN_WP" | "$MIN_WP".*) ;;
-            *) echo "::error::WordPress $installed is not the declared minimum $MIN_WP"; exit 1 ;;
-          esac
+          # WordPress names X.Y.0 "X.Y"; compare both as X.Y.Z so 6.9.16 is not 6.9.
+          normalize() { case "$1" in *.*.*) echo "$1" ;; *) echo "$1.0" ;; esac; }
+          if [ "$(normalize "$installed")" != "$(normalize "$MIN_WP")" ]; then
+            echo "::error::WordPress $installed is not the declared minimum $MIN_WP"
+            exit 1
+          fi
 
       - name: Run unit tests
-        run: composer test:unit -- --fail-on-empty-test-suite --log-junit "$RUNNER_TEMP/junit-unit.xml"
+        run: composer test:unit -- --fail-on-empty-test-suite --fail-on-risky --log-junit "$RUNNER_TEMP/junit-unit.xml"
 
       - name: Run integration tests
-        run: composer test:integration -- --fail-on-empty-test-suite --log-junit "$RUNNER_TEMP/junit-integration.xml"
+        run: composer test:integration -- --fail-on-empty-test-suite --fail-on-risky --log-junit "$RUNNER_TEMP/junit-integration.xml"
 
       - name: Confirm each PHPUnit run executed a test that was not skipped
         run: |
