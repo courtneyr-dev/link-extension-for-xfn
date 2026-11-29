@@ -589,12 +589,16 @@ class AbilitySurfaceTest extends WP_UnitTestCase {
 			);
 		}
 		$outputs['fragment'] = array( 'error' => 'seen ' . substr( $value, 10, self::FRAGMENT ) . ' here' );
+		$outputs['first fragment'] = array( 'error' => 'seen ' . substr( $value, 0, self::FRAGMENT ) . ' here' );
 		$outputs['clean']    = array( 'error' => 'xfncanary' . str_repeat( '0', 40 ) );
 
 		$hits = $this->canary_hits( $outputs, array( 'control' => $value ) );
 		foreach ( array_keys( $outputs ) as $where ) {
 			$this->assertSame( 'clean' !== $where, in_array( "Canary \"control\" leaked into {$where}.", $hits, true ), "Matcher result for {$where}." );
 		}
+		// A harvested store value matches by its forms, not by a 16-character window of shared text.
+		$window = array( 'error' => 'seen ' . substr( $value, 3, self::FRAGMENT ) . ' here' );
+		$this->assertSame( array(), $this->canary_hits( array( 'window' => $window ), array( 'user meta x of user 1 row 1 after the run' => $value ) ), 'A harvested value matched by fragment.' );
 	}
 
 	// ── Helpers ─────────────────────────────────────────────────────
@@ -880,6 +884,7 @@ class AbilitySurfaceTest extends WP_UnitTestCase {
 	private function serve_http( string $method, string $route, ?array $input = null ): array {
 		// phpcs:disable WordPress.Security.NonceVerification, WordPress.WP.GlobalVariablesOverride, PHPCompatibility.Variables.RemovedPredefinedGlobalVariables
 		global $HTTP_RAW_POST_DATA; // serve_request() reads the body from here.
+		$saved_raw = $HTTP_RAW_POST_DATA;
 		$server               = rest_get_server();
 		$server->sent_headers = array();
 		$server->sent_status  = 0;
@@ -894,13 +899,18 @@ class AbilitySurfaceTest extends WP_UnitTestCase {
 			$HTTP_RAW_POST_DATA      = (string) wp_json_encode( array( 'input' => (object) $input ) );
 		}
 
+		$level = ob_get_level();
 		ob_start();
 		try {
 			$server->serve_request( $route );
 		} finally {
-			$body               = (string) ob_get_clean();
+			// A callback may leave its own buffer open: flush it into ours so its bytes are read.
+			while ( ob_get_level() > $level + 1 ) {
+				ob_end_flush();
+			}
+			$body               = ob_get_level() > $level ? (string) ob_get_clean() : '';
 			[ $_GET, $_SERVER ] = $saved;
-			$HTTP_RAW_POST_DATA = null;
+			$HTTP_RAW_POST_DATA = $saved_raw;
 		}
 		// phpcs:enable
 		return array(
@@ -927,8 +937,8 @@ class AbilitySurfaceTest extends WP_UnitTestCase {
 			}
 		};
 		// phpcs:disable WordPress.DB.DirectDatabaseQuery
-		foreach ( $wpdb->get_results( "SELECT user_id, meta_key, meta_value FROM {$wpdb->usermeta}" ) as $row ) {
-			$keep( "user meta {$row->meta_key} of user {$row->user_id} after the run", $row->meta_key, $row->meta_value );
+		foreach ( $wpdb->get_results( "SELECT umeta_id, user_id, meta_key, meta_value FROM {$wpdb->usermeta}" ) as $row ) {
+			$keep( "user meta {$row->meta_key} of user {$row->user_id} row {$row->umeta_id} after the run", $row->meta_key, $row->meta_value );
 		}
 		$transients = $wpdb->get_results( $wpdb->prepare( "SELECT option_name, option_value FROM {$wpdb->options} WHERE option_name LIKE %s", $wpdb->esc_like( '_transient_' ) . '%' ) );
 		// phpcs:enable
@@ -962,7 +972,12 @@ class AbilitySurfaceTest extends WP_UnitTestCase {
 			foreach ( $this->forms( $value ) as $form ) {
 				$index[ substr( $form, 0, self::FRAGMENT ) ][] = array( $label, $form );
 			}
-			for ( $i = 1; $i + self::FRAGMENT <= strlen( $value ); $i++ ) {
+			// Harvested store values match by their forms only: a 16-character window of
+			// ordinary text they happen to share isn't a leak.
+			if ( str_ends_with( (string) $label, ' after the run' ) ) {
+				continue;
+			}
+			for ( $i = 0; $i + self::FRAGMENT <= strlen( $value ); $i++ ) {
 				$fragment             = substr( $value, $i, self::FRAGMENT );
 				$index[ $fragment ][] = array( $label, $fragment );
 			}
