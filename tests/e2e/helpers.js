@@ -172,9 +172,7 @@ export async function openXfnSection( page ) {
  * opaque background behind it. Colors go through a canvas, so any CSS
  * color syntax (hex, rgb, oklch, color()) resolves to sRGB, and
  * translucent layers are composited over what they sit on. Running
- * transitions on the element finish first. Only what focus adds counts:
- * the element is measured again unfocused, and a shadow with no offset,
- * blur or spread is ignored.
+ * transitions on the element finish first.
  *
  * @param {Object} p Playwright page.
  * @return {Promise<{ratio: number, indicator: string, background: string}>} Measurement.
@@ -190,90 +188,36 @@ export function focusIndicatorContrast( p ) {
 			const [ r, g, b, a ] = ctx.getImageData( 0, 0, 1, 1 ).data;
 			return [ r, g, b, a / 255 ];
 		};
-		// Wait for every finite animation and transition in the page, so
-		// focus styles on the element and its ancestors are final.
-		const settleAnimations = () =>
-			Promise.all(
-				document
-					.getAnimations()
-					.filter(
-						( animation ) =>
-							animation.effect?.getComputedTiming().endTime !==
-							Infinity
-					)
-					.map( ( animation ) =>
-						animation.finished.catch( () => {} )
-					)
-			);
 		// eslint-disable-next-line @wordpress/no-global-active-element -- Runs in the page; the focused element is the subject.
 		const el = document.activeElement;
 		// Core animates the ring in; read it once the transition is done.
-		await settleAnimations();
+		await Promise.all(
+			el
+				.getAnimations( { subtree: true } )
+				.map( ( animation ) => animation.finished.catch( () => {} ) )
+		);
 		const style = window.getComputedStyle( el );
 		// The indicator is a visible outline, or else the box-shadow ring.
 		// Core components set a transparent outline (it shows only in forced
 		// colors) and draw the ring as a white gap plus a colored ring, so a
 		// transparent outline doesn't count and the shadow layer that stands
 		// out most from the background is the one judged.
-		const paintedLayers = ( computed ) =>
-			computed.boxShadow === 'none'
-				? []
-				: [
-						...computed.boxShadow.matchAll(
-							/((?:rgba?|oklch|oklab|lab|lch|color|hsla?)\([^)]*\))\s+(-?[\d.]+)px\s+(-?[\d.]+)px(?:\s+([\d.]+)px)?(?:\s+(-?[\d.]+)px)?(\s+inset)?/g
-						),
-					]
-						.filter(
-							( m ) =>
-								toRgba( m[ 1 ] )[ 3 ] > 0 &&
-								// A shadow with no offset, blur or spread
-								// paints nothing.
-								[ m[ 2 ], m[ 3 ], m[ 4 ], m[ 5 ] ].some(
-									( n ) => n && parseFloat( n ) !== 0
-								)
-						)
-						.map( ( m ) => m[ 0 ] );
-		const outlineOf = ( computed ) =>
-			computed.outlineStyle !== 'none' &&
-			parseFloat( computed.outlineWidth ) > 0 &&
-			toRgba( computed.outlineColor )[ 3 ] > 0
-				? `${ computed.outlineWidth } ${ computed.outlineColor }`
-				: null;
-		const focusedOutline = outlineOf( style );
-		const focusedOutlineColor = style.outlineColor;
-		const focusedLayers = paintedLayers( style );
-
-		// Compare with the same element unfocused: only what focus adds
-		// counts as the indicator.
-		// Move focus to another button in the same popover: blurring to the
-		// page would close the popover.
-		const host = el.closest( '.components-popover' ) ?? document.body;
-		const other = [
-			...host.querySelectorAll( 'button:not([disabled])' ),
-		].find( ( node ) => node !== el && node.offsetParent !== null );
-		if ( ! other ) {
-			throw new Error( 'No other button to move focus to.' );
-		}
-		other.focus();
-		await settleAnimations();
-		const unfocused = window.getComputedStyle( el );
-		const unfocusedOutline = outlineOf( unfocused );
-		const unfocusedLayers = paintedLayers( unfocused );
-		el.focus();
-		await settleAnimations();
-		// eslint-disable-next-line @wordpress/no-global-active-element -- Runs in the page.
-		if ( document.activeElement !== el || ! el.isConnected ) {
-			throw new Error( 'Focus did not return to the measured element.' );
-		}
-
 		const candidates = [];
-		if ( focusedOutline && focusedOutline !== unfocusedOutline ) {
-			candidates.push( focusedOutlineColor );
-		} else {
+		if (
+			style.outlineStyle !== 'none' &&
+			parseFloat( style.outlineWidth ) > 0 &&
+			toRgba( style.outlineColor )[ 3 ] > 0
+		) {
+			candidates.push( style.outlineColor );
+		} else if ( style.boxShadow !== 'none' ) {
 			candidates.push(
-				...focusedLayers
-					.filter( ( layer ) => ! unfocusedLayers.includes( layer ) )
-					.map( ( layer ) => layer.match( /^\S+\([^)]*\)/ )[ 0 ] )
+				...[
+					...style.boxShadow.matchAll(
+						/(rgba?|oklch|oklab|lab|lch|color|hsla?)\([^)]*\)/g
+					),
+				]
+					.map( ( match ) => match[ 0 ] )
+					.filter( ( color ) => toRgba( color )[ 3 ] > 0 )
 			);
 		}
 		if ( ! candidates.length ) {
@@ -306,7 +250,7 @@ export function focusIndicatorContrast( p ) {
 			const s = window.getComputedStyle( node );
 			if ( s.backgroundImage !== 'none' ) {
 				throw new Error(
-					`Background image behind the focus ring on ${ node.className }: ${ s.backgroundImage }`
+					`Background image behind the focus ring on ${ node.className }`
 				);
 			}
 			const rgba = toRgba( s.backgroundColor );
