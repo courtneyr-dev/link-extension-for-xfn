@@ -165,3 +165,198 @@ export async function openXfnSection( page ) {
 	}
 	return section;
 }
+
+/**
+ * Contrast between the focused element's focus indicator and the first
+ * opaque background behind it. Colors go through a canvas, so any CSS
+ * color syntax (hex, rgb, oklch, color()) resolves to sRGB, and
+ * translucent layers are composited over what they sit on.
+ *
+ * @param {Object} p Playwright page.
+ * @return {Promise<{ratio: number, indicator: string, background: string}>} Measurement.
+ */
+export function focusIndicatorContrast( p ) {
+	return p.evaluate( () => {
+		const ctx = new window.OffscreenCanvas( 1, 1 ).getContext( '2d' );
+		const toRgba = ( css ) => {
+			ctx.clearRect( 0, 0, 1, 1 );
+			ctx.fillStyle = '#000';
+			ctx.fillStyle = css;
+			ctx.fillRect( 0, 0, 1, 1 );
+			const [ r, g, b, a ] = ctx.getImageData( 0, 0, 1, 1 ).data;
+			return [ r, g, b, a / 255 ];
+		};
+		// eslint-disable-next-line @wordpress/no-global-active-element -- Runs in the page; the focused element is the subject.
+		const el = document.activeElement;
+		const style = window.getComputedStyle( el );
+		let indicator;
+		if (
+			style.outlineStyle !== 'none' &&
+			parseFloat( style.outlineWidth ) > 0
+		) {
+			indicator = style.outlineColor;
+		} else {
+			indicator = style.boxShadow.match(
+				/(rgba?|oklch|oklab|lab|lch|color|hsla?)\([^)]*\)/
+			)?.[ 0 ];
+		}
+		if ( ! indicator ) {
+			throw new Error( 'The focused element shows no focus indicator.' );
+		}
+
+		// Walk out to the first opaque background; refuse to guess past a
+		// gradient or image.
+		const layers = [];
+		for ( let node = el.parentElement; node; node = node.parentElement ) {
+			const s = window.getComputedStyle( node );
+			if ( s.backgroundImage !== 'none' ) {
+				throw new Error(
+					`Background image behind the focus ring on ${ node.className }`
+				);
+			}
+			const rgba = toRgba( s.backgroundColor );
+			if ( rgba[ 3 ] > 0 ) {
+				layers.push( rgba );
+			}
+			if ( rgba[ 3 ] === 1 ) {
+				break;
+			}
+		}
+		let bg = [ 255, 255, 255 ];
+		for ( const [ r, g, b, a ] of layers.reverse() ) {
+			bg = [
+				r * a + bg[ 0 ] * ( 1 - a ),
+				g * a + bg[ 1 ] * ( 1 - a ),
+				b * a + bg[ 2 ] * ( 1 - a ),
+			];
+		}
+		const [ ir, ig, ib, ia ] = toRgba( indicator );
+		const fg = [
+			ir * ia + bg[ 0 ] * ( 1 - ia ),
+			ig * ia + bg[ 1 ] * ( 1 - ia ),
+			ib * ia + bg[ 2 ] * ( 1 - ia ),
+		];
+		const lum = ( c ) => {
+			const [ r, g, b ] = c.map( ( v ) => {
+				const x = v / 255;
+				return x <= 0.04045
+					? x / 12.92
+					: ( ( x + 0.055 ) / 1.055 ) ** 2.4;
+			} );
+			return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+		};
+		const [ hi, lo ] = [ lum( fg ), lum( bg ) ].sort( ( a, b ) => b - a );
+		return {
+			ratio: ( hi + 0.05 ) / ( lo + 0.05 ),
+			indicator,
+			background: `rgb(${ bg.map( Math.round ).join( ', ' ) })`,
+		};
+	} );
+}
+
+/**
+ * Contrast between an element's text color and the first opaque background
+ * behind it, the element's own background included. Translucent layers are
+ * composited over what they sit on; a background image fails the check
+ * rather than being guessed past.
+ *
+ * @param {Object} locator Playwright locator for one element.
+ * @return {Promise<{ratio: number, color: string, background: string}>} Measurement.
+ */
+export function textContrast( locator ) {
+	return locator.evaluate( ( el ) => {
+		const ctx = new window.OffscreenCanvas( 1, 1 ).getContext( '2d' );
+		const toRgba = ( css ) => {
+			ctx.clearRect( 0, 0, 1, 1 );
+			ctx.fillStyle = '#000';
+			ctx.fillStyle = css;
+			ctx.fillRect( 0, 0, 1, 1 );
+			const [ r, g, b, a ] = ctx.getImageData( 0, 0, 1, 1 ).data;
+			return [ r, g, b, a / 255 ];
+		};
+		const layers = [];
+		for ( let node = el; node; node = node.parentElement ) {
+			const s = window.getComputedStyle( node );
+			if ( s.backgroundImage !== 'none' ) {
+				throw new Error(
+					`Background image behind the text on ${ node.className }`
+				);
+			}
+			const rgba = toRgba( s.backgroundColor );
+			if ( rgba[ 3 ] > 0 ) {
+				layers.push( rgba );
+			}
+			if ( rgba[ 3 ] === 1 ) {
+				break;
+			}
+		}
+		let bg = [ 255, 255, 255 ];
+		for ( const [ r, g, b, a ] of layers.reverse() ) {
+			bg = [
+				r * a + bg[ 0 ] * ( 1 - a ),
+				g * a + bg[ 1 ] * ( 1 - a ),
+				b * a + bg[ 2 ] * ( 1 - a ),
+			];
+		}
+		const color = window.getComputedStyle( el ).color;
+		const [ cr, cg, cb, ca ] = toRgba( color );
+		const fg = [
+			cr * ca + bg[ 0 ] * ( 1 - ca ),
+			cg * ca + bg[ 1 ] * ( 1 - ca ),
+			cb * ca + bg[ 2 ] * ( 1 - ca ),
+		];
+		const lum = ( c ) => {
+			const [ r, g, b ] = c.map( ( v ) => {
+				const x = v / 255;
+				return x <= 0.04045
+					? x / 12.92
+					: ( ( x + 0.055 ) / 1.055 ) ** 2.4;
+			} );
+			return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+		};
+		const [ hi, lo ] = [ lum( fg ), lum( bg ) ].sort( ( a, b ) => b - a );
+		return {
+			ratio: ( hi + 0.05 ) / ( lo + 0.05 ),
+			color,
+			background: `rgb(${ bg.map( Math.round ).join( ', ' ) })`,
+		};
+	} );
+}
+
+/**
+ * The rel attribute of the link with this href, read from the editor's
+ * blocks.
+ *
+ * @param {Object} page Playwright page.
+ * @param {string} href Link URL.
+ * @return {Promise<string|null>} The rel value, '' when absent, null when no such link.
+ */
+export function relInEditor( page, href ) {
+	return page.evaluate( ( url ) => {
+		for ( const block of window.wp.data
+			.select( 'core/block-editor' )
+			.getBlocks() ) {
+			const doc = new window.DOMParser().parseFromString(
+				String( block.attributes.content ?? '' ),
+				'text/html'
+			);
+			const link = [ ...doc.querySelectorAll( 'a' ) ].find(
+				( a ) => a.getAttribute( 'href' ) === url
+			);
+			if ( link ) {
+				return link.getAttribute( 'rel' ) ?? '';
+			}
+		}
+		return null;
+	}, href );
+}
+
+/**
+ * Split a rel value into sorted tokens, so order doesn't matter.
+ *
+ * @param {string|null} rel rel attribute value.
+ * @return {string[]|null} Sorted tokens, or null when there was no link.
+ */
+export function relTokens( rel ) {
+	return rel === null ? null : rel.split( /\s+/ ).filter( Boolean ).sort();
+}

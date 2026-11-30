@@ -20,6 +20,7 @@ import {
 	openInlineLink,
 	openNavigationLink,
 	openXfnSection,
+	focusIndicatorContrast,
 } from './helpers.js';
 
 let browser;
@@ -35,93 +36,6 @@ after( async () => {
 
 const RADIO_GROUPS = [ 'Friendship', 'Geographical', 'Family' ];
 const CHECKBOX_GROUPS = [ 'Physical', 'Professional', 'Romantic', 'Identity' ];
-
-/**
- * Contrast between the focused element's focus indicator and the first
- * opaque background behind it. Colors go through a canvas, so any CSS
- * color syntax (hex, rgb, oklch, color()) resolves to sRGB, and
- * translucent layers are composited over what they sit on.
- *
- * @param {Object} p Playwright page.
- * @return {Promise<{ratio: number, indicator: string, background: string}>} Measurement.
- */
-function focusIndicatorContrast( p ) {
-	return p.evaluate( () => {
-		const ctx = new window.OffscreenCanvas( 1, 1 ).getContext( '2d' );
-		const toRgba = ( css ) => {
-			ctx.clearRect( 0, 0, 1, 1 );
-			ctx.fillStyle = '#000';
-			ctx.fillStyle = css;
-			ctx.fillRect( 0, 0, 1, 1 );
-			const [ r, g, b, a ] = ctx.getImageData( 0, 0, 1, 1 ).data;
-			return [ r, g, b, a / 255 ];
-		};
-		const el = document.activeElement;
-		const style = window.getComputedStyle( el );
-		let indicator;
-		if (
-			style.outlineStyle !== 'none' &&
-			parseFloat( style.outlineWidth ) > 0
-		) {
-			indicator = style.outlineColor;
-		} else {
-			indicator = style.boxShadow.match(
-				/(rgba?|oklch|oklab|lab|lch|color|hsla?)\([^)]*\)/
-			)?.[ 0 ];
-		}
-		if ( ! indicator ) {
-			throw new Error( 'The focused element shows no focus indicator.' );
-		}
-
-		// Walk out to the first opaque background; refuse to guess past a
-		// gradient or image.
-		const layers = [];
-		for ( let node = el.parentElement; node; node = node.parentElement ) {
-			const s = window.getComputedStyle( node );
-			if ( s.backgroundImage !== 'none' ) {
-				throw new Error(
-					`Background image behind the focus ring on ${ node.className }`
-				);
-			}
-			const rgba = toRgba( s.backgroundColor );
-			if ( rgba[ 3 ] > 0 ) {
-				layers.push( rgba );
-			}
-			if ( rgba[ 3 ] === 1 ) {
-				break;
-			}
-		}
-		let bg = [ 255, 255, 255 ];
-		for ( const [ r, g, b, a ] of layers.reverse() ) {
-			bg = [
-				r * a + bg[ 0 ] * ( 1 - a ),
-				g * a + bg[ 1 ] * ( 1 - a ),
-				b * a + bg[ 2 ] * ( 1 - a ),
-			];
-		}
-		const [ ir, ig, ib, ia ] = toRgba( indicator );
-		const fg = [
-			ir * ia + bg[ 0 ] * ( 1 - ia ),
-			ig * ia + bg[ 1 ] * ( 1 - ia ),
-			ib * ia + bg[ 2 ] * ( 1 - ia ),
-		];
-		const lum = ( c ) => {
-			const [ r, g, b ] = c.map( ( v ) => {
-				const x = v / 255;
-				return x <= 0.04045
-					? x / 12.92
-					: ( ( x + 0.055 ) / 1.055 ) ** 2.4;
-			} );
-			return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-		};
-		const [ hi, lo ] = [ lum( fg ), lum( bg ) ].sort( ( a, b ) => b - a );
-		return {
-			ratio: ( hi + 0.05 ) / ( lo + 0.05 ),
-			indicator,
-			background: `rgb(${ bg.map( Math.round ).join( ', ' ) })`,
-		};
-	} );
-}
 
 const focused = ( p ) =>
 	p.evaluate( () => {
