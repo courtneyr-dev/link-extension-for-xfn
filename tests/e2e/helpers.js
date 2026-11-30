@@ -63,11 +63,12 @@ export async function openEditor( page, postId ) {
 			? `${ BASE_URL }/wp-admin/post.php?post=${ postId }&action=edit`
 			: `${ BASE_URL }/wp-admin/post-new.php`
 	);
-	await page.waitForFunction(
-		() =>
+	await page.waitForFunction( ( id ) => {
+		const current =
 			window.wp?.data?.select( 'core/block-editor' ) &&
-			window.wp.data.select( 'core/editor' ).getCurrentPostId()
-	);
+			window.wp.data.select( 'core/editor' ).getCurrentPostId();
+		return id ? current === id : Boolean( current );
+	}, postId ?? null );
 	await page.evaluate( () => {
 		window.wp.data
 			.dispatch( 'core/preferences' )
@@ -171,7 +172,9 @@ export async function openXfnSection( page ) {
  * opaque background behind it. Colors go through a canvas, so any CSS
  * color syntax (hex, rgb, oklch, color()) resolves to sRGB, and
  * translucent layers are composited over what they sit on. Running
- * transitions on the element finish first.
+ * transitions on the element finish first. Only what focus adds counts:
+ * the element is measured again unfocused, and a shadow with no offset,
+ * blur or spread is ignored.
  *
  * @param {Object} p Playwright page.
  * @return {Promise<{ratio: number, indicator: string, background: string}>} Measurement.
@@ -201,22 +204,60 @@ export function focusIndicatorContrast( p ) {
 		// colors) and draw the ring as a white gap plus a colored ring, so a
 		// transparent outline doesn't count and the shadow layer that stands
 		// out most from the background is the one judged.
+		const paintedLayers = ( computed ) =>
+			computed.boxShadow === 'none'
+				? []
+				: [
+						...computed.boxShadow.matchAll(
+							/((?:rgba?|oklch|oklab|lab|lch|color|hsla?)\([^)]*\))\s+(-?[\d.]+)px\s+(-?[\d.]+)px(?:\s+([\d.]+)px)?(?:\s+(-?[\d.]+)px)?(\s+inset)?/g
+						),
+					]
+						.filter(
+							( m ) =>
+								toRgba( m[ 1 ] )[ 3 ] > 0 &&
+								// A shadow with no offset, blur or spread
+								// paints nothing.
+								[ m[ 2 ], m[ 3 ], m[ 4 ], m[ 5 ] ].some(
+									( n ) => n && parseFloat( n ) !== 0
+								)
+						)
+						.map( ( m ) => m[ 0 ] );
+		const outlineOf = ( computed ) =>
+			computed.outlineStyle !== 'none' &&
+			parseFloat( computed.outlineWidth ) > 0 &&
+			toRgba( computed.outlineColor )[ 3 ] > 0
+				? `${ computed.outlineWidth } ${ computed.outlineColor }`
+				: null;
+		const focusedOutline = outlineOf( style );
+		const focusedOutlineColor = style.outlineColor;
+		const focusedLayers = paintedLayers( style );
+
+		// Compare with the same element unfocused: only what focus adds
+		// counts as the indicator.
+		el.blur();
+		await Promise.all(
+			el
+				.getAnimations( { subtree: true } )
+				.map( ( animation ) => animation.finished.catch( () => {} ) )
+		);
+		const unfocused = window.getComputedStyle( el );
+		const unfocusedOutline = outlineOf( unfocused );
+		const unfocusedLayers = paintedLayers( unfocused );
+		el.focus();
+		await Promise.all(
+			el
+				.getAnimations( { subtree: true } )
+				.map( ( animation ) => animation.finished.catch( () => {} ) )
+		);
+
 		const candidates = [];
-		if (
-			style.outlineStyle !== 'none' &&
-			parseFloat( style.outlineWidth ) > 0 &&
-			toRgba( style.outlineColor )[ 3 ] > 0
-		) {
-			candidates.push( style.outlineColor );
-		} else if ( style.boxShadow !== 'none' ) {
+		if ( focusedOutline && focusedOutline !== unfocusedOutline ) {
+			candidates.push( focusedOutlineColor );
+		} else {
 			candidates.push(
-				...[
-					...style.boxShadow.matchAll(
-						/(rgba?|oklch|oklab|lab|lch|color|hsla?)\([^)]*\)/g
-					),
-				]
-					.map( ( match ) => match[ 0 ] )
-					.filter( ( color ) => toRgba( color )[ 3 ] > 0 )
+				...focusedLayers
+					.filter( ( layer ) => ! unfocusedLayers.includes( layer ) )
+					.map( ( layer ) => layer.match( /^\S+\([^)]*\)/ )[ 0 ] )
 			);
 		}
 		if ( ! candidates.length ) {
@@ -404,4 +445,34 @@ export function relInEditor( page, href ) {
  */
 export function relTokens( rel ) {
 	return rel === null ? null : rel.split( /\s+/ ).filter( Boolean ).sort();
+}
+
+/**
+ * Every link in the editor's blocks, in document order.
+ *
+ * @param {Object} page Playwright page.
+ * @return {Promise<Object[]>} text, href, rel, class and target of each.
+ */
+export function anchorsInEditor( page ) {
+	return page.evaluate( () =>
+		window.wp.data
+			.select( 'core/block-editor' )
+			.getBlocks()
+			.flatMap( ( block ) =>
+				[
+					...new window.DOMParser()
+						.parseFromString(
+							String( block.attributes.content ?? '' ),
+							'text/html'
+						)
+						.querySelectorAll( 'a' ),
+				].map( ( a ) => ( {
+					text: a.textContent,
+					href: a.getAttribute( 'href' ),
+					rel: a.getAttribute( 'rel' ) ?? '',
+					class: a.getAttribute( 'class' ) ?? '',
+					target: a.getAttribute( 'target' ) ?? '',
+				} ) )
+			)
+	);
 }

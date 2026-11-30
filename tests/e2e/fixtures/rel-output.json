@@ -1,5 +1,5 @@
 {
-	"paragraphContent": "<!-- wp:paragraph -->\n<p>Case <a href=\"https://p1.example/\" rel=\"friend met co-worker\">P one</a> end</p>\n<!-- /wp:paragraph -->\n\n<!-- wp:paragraph -->\n<p>Case <a href=\"https://p2.example/\" target=\"_blank\" rel=\"noreferrer noopener sweetheart me\">P two</a> end</p>\n<!-- /wp:paragraph -->\n\n<!-- wp:paragraph -->\n<p>Case <a href=\"https://p3.example/\" rel=\"acquaintance neighbor\">P three</a> end</p>\n<!-- /wp:paragraph -->\n\n<!-- wp:paragraph -->\n<p>Case <a href=\"https://p4.example/\" rel=\"nofollow co-worker colleague kin\">P four</a> end</p>\n<!-- /wp:paragraph -->",
+	"paragraphContent": "<!-- wp:paragraph -->\n<p>Case <a href=\"https://p1.example/\" rel=\"friend met co-worker\">P one</a> end</p>\n<!-- /wp:paragraph -->\n\n<!-- wp:paragraph -->\n<p>Case <a href=\"https://p2.example/\" target=\"_blank\" rel=\"noreferrer noopener me\">P two</a> end</p>\n<!-- /wp:paragraph -->\n\n<!-- wp:paragraph -->\n<p>Case <a href=\"https://p3.example/\" rel=\"acquaintance neighbor\">P three</a> end</p>\n<!-- /wp:paragraph -->\n\n<!-- wp:paragraph -->\n<p>Case <a href=\"https://p4.example/\" rel=\"nofollow co-worker colleague kin\">P four</a> end</p>\n<!-- /wp:paragraph -->",
 	"navigationLink": {
 		"rel": "colleague spouse"
 	},

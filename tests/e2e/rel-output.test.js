@@ -5,7 +5,10 @@
  * visible label, which works on the old button chips and on the radio and
  * checkbox groups alike. The result is compared byte for byte with
  * fixtures/rel-output.json, recorded from main before the controls were
- * rebuilt. To re-record against a build you trust:
+ * rebuilt, with one change: choosing Sweetheart then Me saves only Me,
+ * because XFN 1.1 doesn't allow Me with other relationships
+ * (https://gmpg.org/xfn/11#identity). To re-record against a build you
+ * trust:
  *
  *   XFN_E2E_RECORD=1 npm run test:e2e -- tests/e2e/rel-output.test.js
  *

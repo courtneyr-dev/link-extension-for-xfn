@@ -10,7 +10,12 @@ import {
 	nextXfnValues,
 	setBlockXfn,
 	submenuRendersLink,
+	mergeRel,
+	linkFormatsAddedBy,
+	replaceFormat,
+	withRel,
 } from '../rel.js';
+import { XFN_RELATIONSHIPS } from '../relationships.js';
 
 // Core's Navigation Link and Navigation Submenu declare a string `rel`
 // attribute and render it on their anchor; Embed declares none.
@@ -201,4 +206,89 @@ test( 'does not change the list it was given', () => {
 	nextXfnValues( values, friendship, 'contact', true );
 	nextXfnValues( values, professional, 'colleague', true );
 	assert.deepEqual( values, [ 'friend', 'met' ] );
+} );
+
+const tokens = ( rel ) => rel.split( ' ' ).filter( Boolean ).sort();
+
+test( 'me can only be chosen alone (XFN 1.1)', () => {
+	const identity = XFN_RELATIONSHIPS.identity;
+	const romantic = XFN_RELATIONSHIPS.romantic;
+	const friendshipGroup = XFN_RELATIONSHIPS.friendship;
+	assert.deepEqual(
+		nextXfnValues( [ 'sweetheart', 'met' ], identity, 'me', true ),
+		[ 'me' ]
+	);
+	assert.deepEqual( nextXfnValues( [ 'me' ], romantic, 'sweetheart', true ), [
+		'sweetheart',
+	] );
+	assert.deepEqual(
+		nextXfnValues( [ 'me' ], friendshipGroup, 'friend', true ),
+		[ 'friend' ]
+	);
+	assert.deepEqual( nextXfnValues( [ 'me' ], friendshipGroup, '', true ), [
+		'me',
+	] );
+	assert.equal(
+		mergeRel( 'noopener ugc', '', [ 'sweetheart', 'me' ] ),
+		'ugc me'
+	);
+	assert.deepEqual(
+		setBlockXfn( navigationLink, { rel: 'nofollow' }, [ 'friend', 'me' ] ),
+		{ rel: 'nofollow me' }
+	);
+} );
+
+test( 'None clears every XFN token and keeps the rest', () => {
+	assert.equal(
+		mergeRel( 'nofollow friend', 'nofollow friend', [] ),
+		'nofollow'
+	);
+	assert.equal( mergeRel( 'friend', 'friend', [] ), '' );
+} );
+
+test( "Core's new-tab and nofollow settings change only their own tokens", () => {
+	// Open in new tab turned on: Core emits noopener and nothing else.
+	assert.deepEqual(
+		tokens( mergeRel( 'sponsored ugc', 'noopener', [ 'friend' ] ) ),
+		[ 'friend', 'noopener', 'sponsored', 'ugc' ]
+	);
+	// Mark as nofollow turned off: Core emits no rel.
+	assert.equal( mergeRel( 'nofollow', '', [ 'friend' ] ), 'friend' );
+	// New tab kept on: noreferrer stays with noopener, unknown tokens stay.
+	assert.equal(
+		mergeRel( 'noreferrer noopener x-custom kin', 'noopener', [ 'kin' ] ),
+		'noreferrer noopener x-custom kin'
+	);
+	// New tab turned off drops noreferrer and noopener together.
+	assert.equal( mergeRel( 'noreferrer noopener', '', [ 'met' ] ), 'met' );
+} );
+
+test( 'a rel write changes one link format, not others with the same URL', () => {
+	const a = {
+		type: 'core/link',
+		attributes: { url: 'https://same.test/', rel: 'sponsored friend' },
+	};
+	const b = {
+		type: 'core/link',
+		attributes: { url: 'https://same.test/', rel: 'ugc kin' },
+	};
+	const value = {
+		text: 'A and B',
+		formats: [ [ a ], , , , , , [ b ] ],
+		replacements: [],
+	};
+	const patched = withRel(
+		b,
+		mergeRel( 'ugc kin', 'ugc kin', [ 'kin', 'met' ] )
+	);
+	const next = replaceFormat( value, b, patched );
+	assert.equal( next.formats[ 0 ][ 0 ], a );
+	assert.equal( next.formats[ 6 ][ 0 ].attributes.rel, 'ugc kin met' );
+	assert.equal( value.formats[ 6 ][ 0 ], b, 'The old value is untouched.' );
+	assert.deepEqual( linkFormatsAddedBy( value, next ), [ patched ] );
+	assert.deepEqual(
+		withRel( a, '' ).attributes,
+		{ url: 'https://same.test/' },
+		'An empty rel removes the attribute.'
+	);
 } );

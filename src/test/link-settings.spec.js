@@ -139,3 +139,18 @@ test( 'keyboard: Tab enters the group at its checked radio, arrows choose, Space
 	expect( met.checked ).toBe( false );
 	expect( onChange ).toHaveBeenLastCalledWith( [ 'acquaintance' ] );
 } );
+
+test( 'Me is exclusive: choosing it clears the others, and choosing another clears Me', async () => {
+	const { onChange, user } = await setup();
+	const checkbox = ( name ) => screen.getByRole( 'checkbox', { name } );
+
+	await user.click( checkbox( 'Sweetheart' ) );
+	await user.click( checkbox( 'Me' ) );
+	expect( onChange ).toHaveBeenLastCalledWith( [ 'me' ] );
+	expect( checkbox( 'Me' ).checked ).toBe( true );
+	expect( checkbox( 'Sweetheart' ).checked ).toBe( false );
+
+	await user.click( screen.getByRole( 'radio', { name: 'Friend' } ) );
+	expect( onChange ).toHaveBeenLastCalledWith( [ 'friend' ] );
+	expect( checkbox( 'Me' ).checked ).toBe( false );
+} );
