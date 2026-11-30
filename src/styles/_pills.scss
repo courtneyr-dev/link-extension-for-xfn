@@ -2,21 +2,26 @@
  * Shared XFN pill styles.
  *
  * Used by the editor, tooltip, and block frontends.
+ *
+ * Pills inherit the surrounding text color and paint no fill of their own,
+ * so their labels keep exactly the contrast of the theme or block colors
+ * behind them. Themes can restyle them through the
+ * --xfn-pill-bg, --xfn-pill-border, and --xfn-pill-color custom
+ * properties, globally or per relationship (.xfn-pill-friend,
+ * .xfn-pill-met, .xfn-pill-co-worker, and so on).
  */
 
 .xfn-pills {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
-  column-gap: 8px;
-  row-gap: 8px;
+  gap: 0.5em;
 
   // Fallback spacing for environments that ignore gap
-  @supports not (gap: 8px) {
-    margin-top: -4px;
+  @supports not (gap: 0.5em) {
+    margin-top: -0.25em;
 
     .xfn-pill {
-      margin: 4px 8px 0 0;
+      margin: 0.25em 0.5em 0 0;
     }
   }
 }
@@ -24,70 +29,15 @@
 .xfn-pill {
   display: inline-flex;
   align-items: center;
-  padding: 3px 8px;
-  font-size: 11px;
+  padding: 0.2em 0.6em;
+  font-size: 0.8em;
   font-weight: 500;
-  background: var(--xfn-pill-bg, #f0f0f0);
-  color: var(--xfn-pill-color, #1e1e1e);
-  border: 1px solid var(--xfn-pill-border, #ddd);
-  border-radius: 2px;
+  background: var(--xfn-pill-bg, transparent);
+  color: var(--xfn-pill-color, currentcolor);
+  border: 1px solid var(--xfn-pill-border, currentcolor);
+  border-radius: 0.25em;
   line-height: 1.4;
   white-space: nowrap;
-}
-
-/* Category-specific pill colors */
-.xfn-pill-friend,
-.xfn-pill-acquaintance,
-.xfn-pill-contact {
-  --xfn-pill-bg: #edfaef;
-  --xfn-pill-border: #00a32a;
-  --xfn-pill-color: #007017;
-}
-
-.xfn-pill-met {
-  --xfn-pill-bg: #f5f3f9;
-  --xfn-pill-border: #826eb4;
-  --xfn-pill-color: #50457b;
-}
-
-.xfn-pill-co-worker,
-.xfn-pill-colleague {
-  --xfn-pill-bg: #fcf0f1;
-  --xfn-pill-border: #cc1818;
-  --xfn-pill-color: #cc1818;
-}
-
-.xfn-pill-co-resident,
-.xfn-pill-neighbor {
-  --xfn-pill-bg: #fcf8e8;
-  --xfn-pill-border: #dba617;
-  --xfn-pill-color: #8a6d05;
-}
-
-.xfn-pill-child,
-.xfn-pill-parent,
-.xfn-pill-sibling,
-.xfn-pill-spouse,
-.xfn-pill-kin {
-  --xfn-pill-bg: #fff4ec;
-  --xfn-pill-border: #ff8c00;
-  --xfn-pill-color: #9a3f00;
-  font-size: 0.75rem;
-}
-
-.xfn-pill-muse,
-.xfn-pill-crush,
-.xfn-pill-date,
-.xfn-pill-sweetheart {
-  --xfn-pill-bg: #fce8f1;
-  --xfn-pill-border: #e91e63;
-  --xfn-pill-color: #be0f4c;
-}
-
-.xfn-pill-me {
-  --xfn-pill-bg: #f0f0f0;
-  --xfn-pill-border: #1e1e1e;
-  --xfn-pill-color: #1e1e1e;
 }
 
 @media (forced-colors: active) {

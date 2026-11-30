@@ -37,7 +37,7 @@ export default function Edit({ attributes, setAttributes }) {
         </PanelBody>
       </InspectorControls>
       <div {...blockProps}>
-        <ServerSideRender block="xfn/relationship-badge" attributes={attributes} EmptyResponsePlaceholder={EmptyResponsePlaceholder} />
+        <ServerSideRender block="xfn/relationship-badge" attributes={attributes} skipBlockSupportAttributes EmptyResponsePlaceholder={EmptyResponsePlaceholder} />
       </div>
     </>
   );

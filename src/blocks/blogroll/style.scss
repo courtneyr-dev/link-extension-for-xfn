@@ -1,5 +1,7 @@
 /**
  * Blogroll block styles.
+ *
+ * Colors and type come from the theme; borders use the current text color.
  */
 
 @import "../../styles/pills";
@@ -19,10 +21,9 @@
 
 .xfn-blogroll__group-title {
   font-weight: 600;
-  font-size: 15px;
-  margin: 16px 0 4px;
-  padding-bottom: 4px;
-  border-bottom: 1px solid #ddd;
+  margin: 1em 0 0.25em;
+  padding-bottom: 0.25em;
+  border-bottom: 1px solid color-mix(in srgb, currentcolor 25%, transparent);
 }
 
 .xfn-blogroll__group-title:first-child {
@@ -31,17 +32,16 @@
 
 .xfn-blogroll__count {
   font-weight: 400;
-  color: #757575;
-  font-size: 13px;
+  font-size: var(--wp--preset--font-size--small, 0.875em);
 }
 
 .xfn-blogroll__entry {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: 8px;
-  margin: 0 0 0 16px;
-  padding: 6px 0;
+  gap: 0.5em;
+  margin: 0 0 0 1em;
+  padding: 0.375em 0;
 }
 
 .xfn-blogroll__link {
@@ -49,15 +49,13 @@
 }
 
 .xfn-blogroll__empty {
-  color: #757575;
   font-style: italic;
 }
 
 /* Editor placeholder. */
 .xfn-blogroll__placeholder {
-  padding: 32px;
-  border: 2px dashed #ddd;
-  border-radius: 4px;
+  padding: 2em;
+  border: 2px dashed currentcolor;
+  border-radius: 0.25em;
   text-align: center;
-  color: #757575;
 }

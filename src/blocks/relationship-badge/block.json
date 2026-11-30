@@ -9,7 +9,26 @@
   "description": "Displays XFN relationship pills for a specific URL.",
   "textdomain": "link-extension-for-xfn",
   "supports": {
-    "html": false
+    "html": false,
+    "color": {
+      "text": true,
+      "background": true,
+      "link": true
+    },
+    "typography": {
+      "fontSize": true,
+      "lineHeight": true
+    },
+    "spacing": {
+      "margin": true,
+      "padding": true
+    },
+    "__experimentalBorder": {
+      "color": true,
+      "radius": true,
+      "style": true,
+      "width": true
+    }
   },
   "styles": [
     { "name": "pills", "label": "Pills", "isDefault": true },
