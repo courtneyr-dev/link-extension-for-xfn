@@ -131,13 +131,16 @@ test( 'navigation link: a new URL and an XFN choice applied together both land',
 	await page.locator( APPLY ).click();
 	await settle();
 
-	const attributes = await page.evaluate(
-		( id ) =>
-			window.wp.data
-				.select( 'core/block-editor' )
-				.getBlockAttributes( id ),
-		linkId
-	);
+	// The Navigation block may re-create its inner blocks, so find the link
+	// among all Navigation Links.
+	const links = await page.evaluate( () => {
+		const editor = window.wp.data.select( 'core/block-editor' );
+		return editor
+			.getBlocksByName( 'core/navigation-link' )
+			.map( ( id ) => editor.getBlockAttributes( id ) );
+	} );
+	assert.equal( links.length, 1, JSON.stringify( links ) );
+	const [ attributes ] = links;
 	assert.equal( attributes.url, 'https://nav-b.example/' );
 	assert.deepEqual( relTokens( attributes.rel ), [ 'friend', 'sponsored' ] );
 } );

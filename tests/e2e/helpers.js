@@ -190,14 +190,25 @@ export function focusIndicatorContrast( p ) {
 			const [ r, g, b, a ] = ctx.getImageData( 0, 0, 1, 1 ).data;
 			return [ r, g, b, a / 255 ];
 		};
+		// Wait for every finite animation and transition in the page, so
+		// focus styles on the element and its ancestors are final.
+		const settleAnimations = () =>
+			Promise.all(
+				document
+					.getAnimations()
+					.filter(
+						( animation ) =>
+							animation.effect?.getComputedTiming().endTime !==
+							Infinity
+					)
+					.map( ( animation ) =>
+						animation.finished.catch( () => {} )
+					)
+			);
 		// eslint-disable-next-line @wordpress/no-global-active-element -- Runs in the page; the focused element is the subject.
 		const el = document.activeElement;
 		// Core animates the ring in; read it once the transition is done.
-		await Promise.all(
-			el
-				.getAnimations( { subtree: true } )
-				.map( ( animation ) => animation.finished.catch( () => {} ) )
-		);
+		await settleAnimations();
 		const style = window.getComputedStyle( el );
 		// The indicator is a visible outline, or else the box-shadow ring.
 		// Core components set a transparent outline (it shows only in forced
@@ -235,20 +246,12 @@ export function focusIndicatorContrast( p ) {
 		// Compare with the same element unfocused: only what focus adds
 		// counts as the indicator.
 		el.blur();
-		await Promise.all(
-			el
-				.getAnimations( { subtree: true } )
-				.map( ( animation ) => animation.finished.catch( () => {} ) )
-		);
+		await settleAnimations();
 		const unfocused = window.getComputedStyle( el );
 		const unfocusedOutline = outlineOf( unfocused );
 		const unfocusedLayers = paintedLayers( unfocused );
 		el.focus();
-		await Promise.all(
-			el
-				.getAnimations( { subtree: true } )
-				.map( ( animation ) => animation.finished.catch( () => {} ) )
-		);
+		await settleAnimations();
 
 		const candidates = [];
 		if ( focusedOutline && focusedOutline !== unfocusedOutline ) {
@@ -290,7 +293,7 @@ export function focusIndicatorContrast( p ) {
 			const s = window.getComputedStyle( node );
 			if ( s.backgroundImage !== 'none' ) {
 				throw new Error(
-					`Background image behind the focus ring on ${ node.className }`
+					`Background image behind the focus ring on ${ node.className }: ${ s.backgroundImage }`
 				);
 			}
 			const rgba = toRgba( s.backgroundColor );

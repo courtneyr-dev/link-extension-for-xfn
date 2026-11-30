@@ -150,6 +150,7 @@ export function startSectionSession( control, isBlockLevelLink ) {
 		session = {
 			kind: 'block',
 			clientId,
+			blockName: block.name,
 			rel: getBlockRel( getBlockType( block.name ), block.attributes ),
 		};
 	}
@@ -182,14 +183,20 @@ export function writeOnApply( target ) {
 	}
 
 	if ( session.kind === 'block' ) {
-		const block = select( 'core/block-editor' ).getBlock(
-			session.clientId
-		);
+		const blockEditor = select( 'core/block-editor' );
+		let block = blockEditor.getBlock( session.clientId );
+		// The Navigation block can replace its inner blocks with new client
+		// IDs while the popover is open. The popover then belongs to the
+		// selected block, if it's the same kind of link.
+		if ( ! block ) {
+			const selected = blockEditor.getSelectedBlock();
+			block = selected?.name === session.blockName ? selected : null;
+		}
 		if ( ! block ) {
 			return;
 		}
 		dispatch( 'core/block-editor' ).updateBlockAttributes(
-			session.clientId,
+			block.clientId,
 			setBlockXfn(
 				getBlockType( block.name ),
 				block.attributes,
