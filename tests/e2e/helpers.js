@@ -189,18 +189,30 @@ export function focusIndicatorContrast( p ) {
 		// eslint-disable-next-line @wordpress/no-global-active-element -- Runs in the page; the focused element is the subject.
 		const el = document.activeElement;
 		const style = window.getComputedStyle( el );
-		let indicator;
+		// The indicator is a visible outline, or else the box-shadow ring.
+		// Core components set a transparent outline (it shows only in forced
+		// colors) and draw the ring as a white gap plus a colored ring, so a
+		// transparent outline doesn't count and the shadow layer that stands
+		// out most from the background is the one judged.
+		const candidates = [];
 		if (
 			style.outlineStyle !== 'none' &&
-			parseFloat( style.outlineWidth ) > 0
+			parseFloat( style.outlineWidth ) > 0 &&
+			toRgba( style.outlineColor )[ 3 ] > 0
 		) {
-			indicator = style.outlineColor;
-		} else {
-			indicator = style.boxShadow.match(
-				/(rgba?|oklch|oklab|lab|lch|color|hsla?)\([^)]*\)/
-			)?.[ 0 ];
+			candidates.push( style.outlineColor );
+		} else if ( style.boxShadow !== 'none' ) {
+			candidates.push(
+				...[
+					...style.boxShadow.matchAll(
+						/(rgba?|oklch|oklab|lab|lch|color|hsla?)\([^)]*\)/g
+					),
+				]
+					.map( ( match ) => match[ 0 ] )
+					.filter( ( color ) => toRgba( color )[ 3 ] > 0 )
+			);
 		}
-		if ( ! indicator ) {
+		if ( ! candidates.length ) {
 			throw new Error( 'The focused element shows no focus indicator.' );
 		}
 
@@ -230,12 +242,6 @@ export function focusIndicatorContrast( p ) {
 				b * a + bg[ 2 ] * ( 1 - a ),
 			];
 		}
-		const [ ir, ig, ib, ia ] = toRgba( indicator );
-		const fg = [
-			ir * ia + bg[ 0 ] * ( 1 - ia ),
-			ig * ia + bg[ 1 ] * ( 1 - ia ),
-			ib * ia + bg[ 2 ] * ( 1 - ia ),
-		];
 		const lum = ( c ) => {
 			const [ r, g, b ] = c.map( ( v ) => {
 				const x = v / 255;
@@ -245,10 +251,23 @@ export function focusIndicatorContrast( p ) {
 			} );
 			return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 		};
-		const [ hi, lo ] = [ lum( fg ), lum( bg ) ].sort( ( a, b ) => b - a );
+		const measure = ( color ) => {
+			const [ ir, ig, ib, ia ] = toRgba( color );
+			const fg = [
+				ir * ia + bg[ 0 ] * ( 1 - ia ),
+				ig * ia + bg[ 1 ] * ( 1 - ia ),
+				ib * ia + bg[ 2 ] * ( 1 - ia ),
+			];
+			const [ hi, lo ] = [ lum( fg ), lum( bg ) ].sort(
+				( a, b ) => b - a
+			);
+			return { ratio: ( hi + 0.05 ) / ( lo + 0.05 ), indicator: color };
+		};
+		const best = candidates
+			.map( measure )
+			.sort( ( a, b ) => b.ratio - a.ratio )[ 0 ];
 		return {
-			ratio: ( hi + 0.05 ) / ( lo + 0.05 ),
-			indicator,
+			...best,
 			background: `rgb(${ bg.map( Math.round ).join( ', ' ) })`,
 		};
 	} );

@@ -172,6 +172,12 @@ test( 'two links in one paragraph: each shows and gets its own relationships', a
 		true
 	);
 
+	// A click in the canvas only closes an open link popover, so close C
+	// one's first, the way a click outside it would.
+	await page.keyboard.press( 'Escape' );
+	await page
+		.locator( '.block-editor-link-control' )
+		.waitFor( { state: 'detached' } );
 	await openInlineLink( page, 'C two' );
 	section = await openXfnSection( page );
 	assert.equal(
