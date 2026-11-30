@@ -232,16 +232,16 @@ async function captureLinkAdvanced(page, canvas, shoot) {
 	}
 	await page.locator('.xfn-section-content').first().waitFor({ state: 'visible', timeout: 5000 });
 
-	// The link carries rel="friend met": both buttons must show as pressed.
-	const pressedCount = await page
-		.locator('.xfn-section-content .xfn-button-group .components-button.is-pressed')
+	// The link carries rel="friend met": both options must show as checked.
+	const checkedCount = await page
+		.locator('.xfn-section-content input:is([type="radio"], [type="checkbox"]):checked:not([value=""])')
 		.count();
-	if (pressedCount < 2) {
+	if (checkedCount < 2) {
 		throw new Error(
-			`Expected friend + met to be selected in the XFN popover section, found ${pressedCount} pressed buttons.`
+			`Expected friend + met to be selected in the XFN popover section, found ${checkedCount} checked options.`
 		);
 	}
-	// Keep the count badge (on the XFN toggle) and the button groups in view.
+	// Keep the count badge (on the XFN toggle) and the option groups in view.
 	await xfnToggle.scrollIntoViewIfNeeded();
 	await page.locator('.xfn-count-badge').first().waitFor({ timeout: 5000 });
 	await page.waitForTimeout(400);

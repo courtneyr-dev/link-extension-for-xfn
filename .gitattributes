@@ -28,6 +28,7 @@
 /composer.json export-ignore
 /composer.lock export-ignore
 /webpack.config.js export-ignore
+/jest.config.js export-ignore
 /tsconfig.json export-ignore
 /.babelrc export-ignore
 /.eslintrc export-ignore

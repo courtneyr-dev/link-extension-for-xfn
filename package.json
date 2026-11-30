@@ -11,6 +11,8 @@
     "lint:css": "wp-scripts lint-style",
     "lint:js": "wp-scripts lint-js",
     "test:unit": "node --test 'src/test/*.test.js'",
+    "test:component": "jest --config jest.config.js",
+    "test:e2e": "node --test --test-concurrency=1 tests/e2e/",
     "packages-update": "wp-scripts packages-update",
     "plugin-zip": "wp-scripts plugin-zip",
     "start": "wp-scripts start --blocks-manifest",
@@ -19,7 +21,13 @@
     "screenshots:docs": "node screenshots/capture-docs.js"
   },
   "devDependencies": {
+    "@testing-library/dom": "^10.4.2",
+    "@testing-library/react": "^16.3.3",
+    "@testing-library/user-event": "^14.6.13",
+    "@wordpress/components": "^45.0.0",
     "@wordpress/scripts": "^37.1.0",
+    "jest": "^30.5.2",
+    "jest-environment-jsdom": "^30.5.2",
     "playwright": "^1.48.0"
   },
   "dependencies": {

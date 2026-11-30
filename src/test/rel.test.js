@@ -5,7 +5,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { getBlockRel, setBlockXfn, submenuRendersLink } from '../rel.js';
+import {
+	getBlockRel,
+	nextXfnValues,
+	setBlockXfn,
+	submenuRendersLink,
+} from '../rel.js';
 
 // Core's Navigation Link and Navigation Submenu declare a string `rel`
 // attribute and render it on their anchor; Embed declares none.
@@ -132,4 +137,68 @@ test( 'offers XFN on a submenu only when core renders its label as a link', () =
 		),
 		true
 	);
+} );
+
+// Shaped like XFN_RELATIONSHIPS entries.
+const friendship = {
+	type: 'radio',
+	options: [
+		{ value: 'contact' },
+		{ value: 'acquaintance' },
+		{ value: 'friend' },
+	],
+};
+const professional = {
+	type: 'checkbox',
+	options: [ { value: 'co-worker' }, { value: 'colleague' } ],
+};
+
+test( 'a radio choice replaces its category token and goes last', () => {
+	assert.deepEqual(
+		nextXfnValues( [ 'friend', 'met' ], friendship, 'acquaintance', true ),
+		[ 'met', 'acquaintance' ]
+	);
+	assert.deepEqual( nextXfnValues( [ 'met' ], friendship, 'contact', true ), [
+		'met',
+		'contact',
+	] );
+} );
+
+test( 'a radio None clears its category and keeps the rest in order', () => {
+	assert.deepEqual(
+		nextXfnValues( [ 'co-worker', 'friend', 'met' ], friendship, '', true ),
+		[ 'co-worker', 'met' ]
+	);
+} );
+
+test( 'a checkbox adds its token once and removes only that token', () => {
+	assert.deepEqual(
+		nextXfnValues( [ 'friend' ], professional, 'colleague', true ),
+		[ 'friend', 'colleague' ]
+	);
+	assert.deepEqual(
+		nextXfnValues(
+			[ 'friend', 'colleague' ],
+			professional,
+			'colleague',
+			true
+		),
+		[ 'friend', 'colleague' ]
+	);
+	assert.deepEqual(
+		nextXfnValues(
+			[ 'co-worker', 'friend', 'colleague' ],
+			professional,
+			'co-worker',
+			false
+		),
+		[ 'friend', 'colleague' ]
+	);
+} );
+
+test( 'does not change the list it was given', () => {
+	const values = [ 'friend', 'met' ];
+	nextXfnValues( values, friendship, 'contact', true );
+	nextXfnValues( values, professional, 'colleague', true );
+	assert.deepEqual( values, [ 'friend', 'met' ] );
 } );
