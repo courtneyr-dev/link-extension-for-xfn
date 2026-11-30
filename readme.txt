@@ -44,7 +44,7 @@ The plugin provides XFN controls in two convenient locations, both featuring a c
 * **Tooltips** (WordPress 7.0+): hover or focus an XFN link to see its relationships.
 
 The Blogroll and Relationship Badge offer two block styles, Pills (default) and Plain labels; a Blogroll grouped by relationship prints no pills, so it looks the same in both styles.
-Themes can recolor pills with the custom properties `--xfn-pill-bg`, `--xfn-pill-border` and `--xfn-pill-color`, set from a selector more specific than one class that matches `.xfn-pill` (for example `.wp-block-xfn-blogroll .xfn-pill`), because each relationship class sets them on the pill itself.
+Pills and the block text, borders, and filters take their colors and type from the active theme, and each block offers color, typography, spacing, and border controls. Themes can recolor pills with the custom properties `--xfn-pill-bg`, `--xfn-pill-border` and `--xfn-pill-color`, on `.xfn-pill` or per relationship (`.xfn-pill-friend`, `.xfn-pill-met`, and so on).
 
 ### For developers and AI clients
 
@@ -65,7 +65,7 @@ The plugin extends the existing link interfaces without disrupting your workflow
 The relationship selection interface is designed for optimal usability with modern collapsible design:
 
 * **Collapsible XFN sections**: Clean toggle buttons with expand/collapse animation
-* **Visual relationship pills**: Color-coded indicators show active relationships at a glance
+* **Visual relationship pills**: Labeled indicators show active relationships at a glance
 * **Count badges**: Quickly see how many relationships are active without expanding
 * **Intelligent grouping**: Related options are logically organized by category within sections
 * **Button groups**: Modern toggle-style buttons for easy relationship selection
@@ -96,7 +96,7 @@ To use XFN with block-level links (Button, Image, Navigation Link, Site Logo, Po
 3. Look in the right sidebar - "XFN Relationships" panel opens by default
 4. Select relationships using radio buttons and checkboxes organized by category
 5. Relationships save automatically as you select them
-6. View active relationships in the summary section with color-coded pills
+6. View active relationships in the summary section as labeled pills
 
 ## Understanding XFN Relationship Categories
 

@@ -59,7 +59,7 @@ export default function Edit({ attributes, setAttributes }) {
         </PanelBody>
       </InspectorControls>
       <div {...blockProps}>
-        <ServerSideRender block="xfn/blogroll" attributes={attributes} EmptyResponsePlaceholder={EmptyResponsePlaceholder} />
+        <ServerSideRender block="xfn/blogroll" attributes={attributes} skipBlockSupportAttributes EmptyResponsePlaceholder={EmptyResponsePlaceholder} />
       </div>
     </>
   );

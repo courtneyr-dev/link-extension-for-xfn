@@ -1,5 +1,8 @@
 /**
  * Relationship Directory block styles.
+ *
+ * Colors and type come from the theme; borders and the active filter use
+ * the current text color, so they keep the theme's text contrast.
  */
 
 @import "../../styles/pills";
@@ -18,52 +21,53 @@
   word-wrap: normal !important;
 }
 
-.xfn-directory {
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
-    Oxygen-Sans, Ubuntu, Cantarell, "Helvetica Neue", sans-serif;
-}
-
 .xfn-directory__search {
-  margin-bottom: 16px;
+  margin-bottom: 1em;
 }
 
 .xfn-directory__search-input {
   width: 100%;
-  max-width: 400px;
-  padding: 8px 12px;
-  border: 1px solid #ddd;
-  border-radius: 4px;
-  font-size: 14px;
+  max-width: 25em;
+  padding: 0.5em 0.75em;
+  border: 1px solid currentcolor;
+  border-radius: 0.25em;
+  font: inherit;
+  color: inherit;
+  background: transparent;
 }
 
-.xfn-directory__search-input:focus {
-  border-color: #007cba;
-  outline: 2px solid transparent;
-  box-shadow: 0 0 0 1px #007cba;
+.xfn-directory__search-input:focus-visible {
+  outline: 2px solid currentcolor;
+  outline-offset: 2px;
 }
 
 .xfn-directory__filters {
-  margin-bottom: 16px;
+  margin-bottom: 1em;
   flex-wrap: wrap;
 }
 
 .xfn-directory__filter-btn {
   cursor: pointer;
-  border: 1px solid #ddd;
-  background: #f0f0f0;
+  font-family: inherit;
   min-height: 24px;
   min-width: 24px;
   transition: background-color 0.15s ease;
 }
 
 .xfn-directory__filter-btn:hover {
-  background: #e0e0e0;
+  background: color-mix(in srgb, currentcolor 16%, transparent);
 }
 
+.xfn-directory__filter-btn:focus-visible {
+  outline: 2px solid currentcolor;
+  outline-offset: 2px;
+}
+
+/* Active filter: thicker rule and bold label, so the state never rests on color alone. */
 .xfn-pill--active {
-  background: #1e1e1e;
-  color: #fff;
-  border-color: #1e1e1e;
+  background: color-mix(in srgb, currentcolor 16%, transparent);
+  box-shadow: inset 0 0 0 1px currentcolor;
+  font-weight: 700;
 }
 
 .xfn-directory__list {
@@ -76,9 +80,9 @@
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: 8px;
-  padding: 10px 0;
-  border-bottom: 1px solid #f0f0f0;
+  gap: 0.5em;
+  padding: 0.625em 0;
+  border-bottom: 1px solid color-mix(in srgb, currentcolor 20%, transparent);
 }
 
 .xfn-directory__item[hidden] {
@@ -95,20 +99,17 @@
 }
 
 .xfn-directory__meta {
-  font-size: 13px;
-  color: #757575;
+  font-size: var(--wp--preset--font-size--small, 0.875em);
 }
 
 .xfn-directory__empty {
-  color: #757575;
   font-style: italic;
 }
 
 /* Editor placeholder. */
 .xfn-directory__placeholder {
-  padding: 32px;
-  border: 2px dashed #ddd;
-  border-radius: 4px;
+  padding: 2em;
+  border: 2px dashed currentcolor;
+  border-radius: 0.25em;
   text-align: center;
-  color: #757575;
 }

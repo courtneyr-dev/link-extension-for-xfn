@@ -1,5 +1,7 @@
 /**
  * Relationship Badge block styles.
+ *
+ * Colors and type come from the theme; borders use the current text color.
  */
 
 @import "../../styles/pills";
@@ -16,7 +18,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: 8px;
+  gap: 0.5em;
 }
 
 .xfn-relationship-badge__link {
@@ -24,15 +26,13 @@
 }
 
 .xfn-relationship-badge__empty {
-  color: #757575;
   font-style: italic;
 }
 
 /* Editor placeholder. */
 .xfn-relationship-badge__placeholder {
-  padding: 32px;
-  border: 2px dashed #ddd;
-  border-radius: 4px;
+  padding: 2em;
+  border: 2px dashed currentcolor;
+  border-radius: 0.25em;
   text-align: center;
-  color: #757575;
 }

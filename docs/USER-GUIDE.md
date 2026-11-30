@@ -173,7 +173,7 @@ XFN (3)  ← Badge shows 3 relationships selected
 ```
 
 #### Relationship Pills
-Color-coded visual indicators for active relationships:
+Labeled visual indicators for active relationships:
 ```
 [friend] [met] [colleague]  ← Visual pills
 ```
