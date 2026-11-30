@@ -259,72 +259,14 @@ export function linkFormatsAddedBy( oldValue, newValue ) {
  *
  * @param {Object} format Link format.
  * @param {string} rel    rel value.
- * @param {string} key    Format attribute that holds rel.
  * @return {Object} New format object.
  */
-export function withRel( format, rel, key = 'rel' ) {
-	const { [ key ]: previous, ...attributes } = format.attributes ?? {};
+export function withRel( format, rel ) {
+	const { rel: previous, ...attributes } = format.attributes ?? {};
 	return {
 		...format,
-		attributes: rel ? { ...attributes, [ key ]: rel } : attributes,
+		attributes: rel ? { ...attributes, rel } : attributes,
 	};
-}
-
-/**
- * The link runs in a rich-text value: each stretch of characters that
- * carries the same link format object, which serializes as one anchor.
- *
- * @param {Object} value Rich-text value.
- * @return {Array<{format: Object, start: number, end: number}>} Runs in order.
- */
-export function linkRuns( value ) {
-	const runs = [];
-	const length = Math.max(
-		value?.formats?.length ?? 0,
-		value?.text?.length ?? 0
-	);
-	for ( let index = 0; index < length; index++ ) {
-		const format = value.formats[ index ]?.find(
-			( item ) => item?.type === 'core/link'
-		);
-		const last = runs[ runs.length - 1 ];
-		if ( ! format ) {
-			continue;
-		}
-		if ( last && last.format === format && last.end === index ) {
-			last.end = index + 1;
-		} else {
-			runs.push( { format, start: index, end: index + 1 } );
-		}
-	}
-	return runs;
-}
-
-/**
- * Whether a link edit joined the edited link with a neighboring one.
- *
- * Rich text merges adjacent links whose attributes are equal into one
- * format object, so after the merge there is one anchor where there were
- * two and no way to give each its own rel. Removing the link is not a merge.
- *
- * @param {Object}  oldValue    Rich-text value before the edit.
- * @param {Object}  newValue    Rich-text value after the edit.
- * @param {boolean} isEdit      True when an existing link was edited, false
- *                              when a new one was added.
- * @param {number}  editedStart Index where the edited or new link starts.
- * @return {boolean} True when the edit merged two links.
- */
-export function linkEditMerged( oldValue, newValue, isEdit, editedStart ) {
-	const stillLinked = newValue?.formats?.[ editedStart ]?.some(
-		( format ) => format?.type === 'core/link'
-	);
-	if ( ! stillLinked ) {
-		return false;
-	}
-	return (
-		linkRuns( newValue ).length <
-		linkRuns( oldValue ).length + ( isEdit ? 0 : 1 )
-	);
 }
 
 /**
