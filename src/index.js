@@ -10,18 +10,14 @@ import {
 	TextControl,
 	ToggleControl,
 	Popover,
-	Button,
-	__experimentalToggleGroupControl as ToggleGroupControl,
-	__experimentalToggleGroupControlOption as ToggleGroupControlOption,
 } from '@wordpress/components';
 import {
 	InspectorControls,
 } from '@wordpress/block-editor';
 import { createHigherOrderComponent } from '@wordpress/compose';
-import { useState, useEffect } from '@wordpress/element';
+import { createRoot, useState, useEffect } from '@wordpress/element';
 import { useSelect, dispatch } from '@wordpress/data';
 import { getBlockType } from '@wordpress/blocks';
-import { link, linkOff, chevronDown, chevronUp } from '@wordpress/icons';
 
 /**
  * Internal dependencies
@@ -34,6 +30,8 @@ import {
 	setBlockXfn,
 	submenuRendersLink,
 } from './rel';
+import { XFN_RELATIONSHIPS } from './relationships';
+import XFNLinkSettings from './link-settings';
 
 /**
  * Debug flag - set to true to enable verbose console logging
@@ -50,154 +48,6 @@ const xfnLog = ( ...args ) => {
 };
 
 /**
- * XFN Relationship definitions
- */
-const XFN_RELATIONSHIPS = {
-	friendship: {
-		type: 'radio',
-		label: __( 'Friendship', 'link-extension-for-xfn' ),
-		description: __(
-			'Your friendship level (choose one)',
-			'link-extension-for-xfn'
-		),
-		options: [
-			{
-				label: __( 'Contact', 'link-extension-for-xfn' ),
-				value: 'contact',
-			},
-			{
-				label: __( 'Acquaintance', 'link-extension-for-xfn' ),
-				value: 'acquaintance',
-			},
-			{
-				label: __( 'Friend', 'link-extension-for-xfn' ),
-				value: 'friend',
-			},
-		],
-	},
-	physical: {
-		type: 'checkbox',
-		label: __( 'Physical', 'link-extension-for-xfn' ),
-		description: __(
-			'Have you met this person?',
-			'link-extension-for-xfn'
-		),
-		options: [
-			{
-				label: __( 'Met', 'link-extension-for-xfn' ),
-				value: 'met',
-			},
-		],
-	},
-	professional: {
-		type: 'checkbox',
-		label: __( 'Professional', 'link-extension-for-xfn' ),
-		description: __(
-			'Professional relationships',
-			'link-extension-for-xfn'
-		),
-		options: [
-			{
-				label: __( 'Co-worker', 'link-extension-for-xfn' ),
-				value: 'co-worker',
-			},
-			{
-				label: __( 'Colleague', 'link-extension-for-xfn' ),
-				value: 'colleague',
-			},
-		],
-	},
-	geographical: {
-		type: 'radio',
-		label: __( 'Geographical', 'link-extension-for-xfn' ),
-		description: __(
-			'Geographical relationship',
-			'link-extension-for-xfn'
-		),
-		options: [
-			{
-				label: __( 'Co-resident', 'link-extension-for-xfn' ),
-				value: 'co-resident',
-			},
-			{
-				label: __( 'Neighbor', 'link-extension-for-xfn' ),
-				value: 'neighbor',
-			},
-		],
-	},
-	family: {
-		type: 'radio',
-		label: __( 'Family', 'link-extension-for-xfn' ),
-		description: __(
-			'Family relationship',
-			'link-extension-for-xfn'
-		),
-		options: [
-			{
-				label: __( 'Child', 'link-extension-for-xfn' ),
-				value: 'child',
-			},
-			{
-				label: __( 'Parent', 'link-extension-for-xfn' ),
-				value: 'parent',
-			},
-			{
-				label: __( 'Sibling', 'link-extension-for-xfn' ),
-				value: 'sibling',
-			},
-			{
-				label: __( 'Spouse', 'link-extension-for-xfn' ),
-				value: 'spouse',
-			},
-			{
-				label: __( 'Kin', 'link-extension-for-xfn' ),
-				value: 'kin',
-			},
-		],
-	},
-	romantic: {
-		type: 'checkbox',
-		label: __( 'Romantic', 'link-extension-for-xfn' ),
-		description: __(
-			'Romantic relationships',
-			'link-extension-for-xfn'
-		),
-		options: [
-			{
-				label: __( 'Muse', 'link-extension-for-xfn' ),
-				value: 'muse',
-			},
-			{
-				label: __( 'Crush', 'link-extension-for-xfn' ),
-				value: 'crush',
-			},
-			{
-				label: __( 'Date', 'link-extension-for-xfn' ),
-				value: 'date',
-			},
-			{
-				label: __( 'Sweetheart', 'link-extension-for-xfn' ),
-				value: 'sweetheart',
-			},
-		],
-	},
-	identity: {
-		type: 'checkbox',
-		label: __( 'Identity', 'link-extension-for-xfn' ),
-		description: __(
-			'Is this your own content?',
-			'link-extension-for-xfn'
-		),
-		options: [
-			{
-				label: __( 'Me', 'link-extension-for-xfn' ),
-				value: 'me',
-			},
-		],
-	},
-};
-
-/**
  * Blocks that are a single link as a whole
  */
 const BLOCK_LEVEL_LINKS = [
@@ -210,179 +60,6 @@ const BLOCK_LEVEL_LINKS = [
 	'core/query-title',
 	'core/embed',
 ];
-
-/**
- * XFN Collapsible Section Component
- */
-const XFNCollapsibleSection = ( {
-	currentRel,
-	onUpdateRel,
-	isExpanded,
-	onToggle,
-} ) => {
-	const { xfn: xfnValues, other: otherValues } =
-		parseRelAttribute( currentRel );
-
-	const updateRelationship = ( category, value, isChecked ) => {
-		let newXfnValues = [ ...xfnValues ];
-
-		if ( XFN_RELATIONSHIPS[ category ].type === 'radio' ) {
-			const categoryValues = XFN_RELATIONSHIPS[ category ].options.map(
-				( opt ) => opt.value
-			);
-			newXfnValues = newXfnValues.filter(
-				( val ) => ! categoryValues.includes( val )
-			);
-
-			if ( isChecked ) {
-				newXfnValues.push( value );
-			}
-		} else {
-			if ( isChecked ) {
-				if ( ! newXfnValues.includes( value ) ) {
-					newXfnValues.push( value );
-				}
-			} else {
-				newXfnValues = newXfnValues.filter( ( val ) => val !== value );
-			}
-		}
-
-		const newRel = combineRelValues( newXfnValues, otherValues );
-		onUpdateRel( newRel );
-	};
-
-	return (
-		<div className="xfn-collapsible-section">
-			<Button
-				className="xfn-section-toggle"
-				onClick={ onToggle }
-				aria-expanded={ isExpanded }
-				icon={ isExpanded ? chevronUp : chevronDown }
-				iconPosition="right"
-				variant="tertiary"
-			>
-				{ __( 'XFN', 'link-extension-for-xfn' ) }
-				{ xfnValues.length > 0 && (
-					<span className="xfn-count-badge">
-						{ xfnValues.length }
-					</span>
-				) }
-			</Button>
-
-			{ isExpanded && (
-				<div className="xfn-section-content">
-					<p className="xfn-section-description">
-						{ __(
-							'Describe your relationship to this person or organization',
-							'link-extension-for-xfn'
-						) }
-					</p>
-
-					<div className="xfn-relationships">
-						{ Object.entries( XFN_RELATIONSHIPS ).map(
-							( [ categoryKey, category ] ) => {
-								if ( category.type === 'radio' ) {
-									const selectedValue =
-										category.options.find( ( opt ) =>
-											xfnValues.includes( opt.value )
-										)?.value || '';
-
-									return (
-										<div
-											key={ categoryKey }
-											className="xfn-category"
-										>
-											<ToggleGroupControl
-												label={ category.label }
-												value={ selectedValue }
-												isBlock
-												onChange={ ( value ) => {
-													updateRelationship(
-														categoryKey,
-														value || '',
-														true
-													);
-												} }
-											>
-												<ToggleGroupControlOption
-													key="none"
-													value=""
-													label={ __(
-														'None',
-														'link-extension-for-xfn'
-													) }
-												/>
-												{ category.options.map(
-													( option ) => (
-														<ToggleGroupControlOption
-															key={ option.value }
-															value={ option.value }
-															label={ option.label }
-														/>
-													)
-												) }
-											</ToggleGroupControl>
-										</div>
-									);
-								} else {
-									return (
-										<div
-											key={ categoryKey }
-											className="xfn-category xfn-checkbox-group"
-										>
-											<h4>{ category.label }</h4>
-											<div className="xfn-checkbox-controls">
-												{ category.options.map(
-													( option ) => (
-														<CheckboxControl
-															key={ option.value }
-															label={ option.label }
-															checked={ xfnValues.includes(
-																option.value
-															) }
-															onChange={ ( isChecked ) =>
-																updateRelationship(
-																	categoryKey,
-																	option.value,
-																	isChecked
-																)
-															}
-														/>
-													)
-												) }
-											</div>
-										</div>
-									);
-								}
-							}
-						) }
-					</div>
-
-					{ xfnValues.length > 0 && (
-						<div className="xfn-summary">
-							<h4>
-								{ __(
-									'Active Relationships:',
-									'link-extension-for-xfn'
-								) }
-							</h4>
-							<div className="xfn-pills">
-								{ xfnValues.map( ( rel ) => (
-									<span
-										key={ rel }
-										className={ `xfn-pill xfn-pill-${ rel }` }
-									>
-										{ rel }
-									</span>
-								) ) }
-							</div>
-						</div>
-					) }
-				</div>
-			) }
-		</div>
-	);
-};
 
 /**
  * XFN Inspector Controls Component (for blocks that are entirely links)
@@ -746,13 +423,23 @@ function injectXFNControls() {
 		// Create XFN collapsible section
 		const xfnContainer = document.createElement( 'div' );
 		xfnContainer.className = 'xfn-collapsible-section';
-		xfnContainer.innerHTML = createXFNCollapsibleHTML( currentXFNValues );
 
 		// Insert XFN controls after existing controls
 		settingsPanel.appendChild( xfnContainer );
 
-		// Add event listeners
-		addXFNEventListeners( xfnContainer, relInput );
+		// Core has no slot for extra controls in the inline link popover, so
+		// the section mounts as its own React root inside the settings panel.
+		const root = createRoot( xfnContainer );
+		mountedRoots.set( xfnContainer, root );
+		root.render(
+			<XFNLinkSettings
+				initialValues={ currentXFNValues }
+				onChange={ ( nextValues ) => {
+					currentXFNValues = nextValues;
+					updateRelAttribute( linkControls, relInput );
+				} }
+			/>
+		);
 
 		// Find and intercept the Apply button
 		xfnLog( 'Looking for Apply button...' );
@@ -828,283 +515,75 @@ function injectXFNControls() {
 }
 
 /**
- * Create HTML for XFN collapsible section
+ * React roots mounted into link popovers, keyed by their container.
  */
-function createXFNCollapsibleHTML( xfnValues ) {
-	const countBadge =
-		xfnValues.length > 0
-			? `<span class="xfn-count-badge">${ xfnValues.length }</span>`
-			: '';
+const mountedRoots = new Map();
 
-	let html = `
-		<button 
-			class="xfn-section-toggle components-button is-tertiary" 
-			aria-expanded="false" 
-			type="button"
-		>
-			XFN ${ countBadge }
-			<svg class="xfn-chevron" width="24" height="24" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-				<path d="M17.5 11.6L12 16l-5.5-4.4.9-1.2L12 14l4.5-3.6 1 1.2z"/>
-			</svg>
-		</button>
-		<div class="xfn-section-content" style="display: none;">
-			<p class="xfn-section-description">
-				${ __(
-					'Describe your relationship to this person or organization',
-					'link-extension-for-xfn'
-				) }
-			</p>
-	`;
-
-	Object.entries( XFN_RELATIONSHIPS ).forEach(
-		( [ categoryKey, category ] ) => {
-			html += `<div class="xfn-category" data-category="${ categoryKey }">`;
-			html += `<h4>${ category.label }</h4>`;
-
-			if ( category.type === 'radio' ) {
-				const selectedValue =
-					category.options.find( ( opt ) =>
-						xfnValues.includes( opt.value )
-					)?.value || '';
-
-				html += `<div class="xfn-button-group">`;
-				html += `<button class="components-button is-compact ${
-					selectedValue === '' ? 'is-pressed' : ''
-				}" data-value="">${ __(
-					'None',
-					'link-extension-for-xfn'
-				) }</button>`;
-
-				category.options.forEach( ( option ) => {
-					html += `<button class="components-button is-compact ${
-						selectedValue === option.value ? 'is-pressed' : ''
-					}" data-value="${ option.value }">${
-						option.label
-					}</button>`;
-				} );
-				html += `</div>`;
-			} else {
-				html += `<div class="xfn-button-group">`;
-				category.options.forEach( ( option ) => {
-					const isPressed = xfnValues.includes( option.value );
-					html += `<button class="components-button is-compact ${
-						isPressed ? 'is-pressed' : ''
-					}" data-value="${ option.value }">${
-						option.label
-					}</button>`;
-				} );
-				html += `</div>`;
-			}
-
-			html += `</div>`;
+/**
+ * Unmount the roots whose popover has closed and taken the container with it.
+ */
+function unmountDetachedRoots() {
+	mountedRoots.forEach( ( root, container ) => {
+		if ( ! container.isConnected ) {
+			root.unmount();
+			mountedRoots.delete( container );
 		}
+	} );
+}
+
+/**
+ * Store the chosen XFN tokens so the Apply handler can write them.
+ *
+ * @param {Element}      linkControlRoot The link control the section sits in.
+ * @param {Element|null} relInput        Core rel text field, when there is one.
+ */
+function updateRelAttribute( linkControlRoot, relInput ) {
+	const newRel = combineRelValues( currentXFNValues, currentOtherValues );
+	xfnLog( 'Updating XFN values:', {
+		xfnValues: currentXFNValues,
+		otherValues: currentOtherValues,
+		newRel,
+	} );
+
+	// Update the rel input field directly if it exists
+	if ( relInput ) {
+		relInput.value = newRel;
+		xfnLog( 'Updated rel input field to:', newRel );
+
+		// Trigger input event so React picks up the change
+		const inputEvent = new Event( 'input', { bubbles: true } );
+		relInput.dispatchEvent( inputEvent );
+
+		const changeEvent = new Event( 'change', { bubbles: true } );
+		relInput.dispatchEvent( changeEvent );
+	}
+
+	// Also store globally as a backup
+	window.pendingXFNRel = newRel;
+	window.pendingXFNUrl = currentLinkValue?.url;
+
+	xfnLog( 'Stored pending XFN rel:', window.pendingXFNRel );
+	xfnLog( 'Stored pending XFN url:', window.pendingXFNUrl );
+
+	// Don't call onChange during selection - only store values
+	// Calling onChange triggers WordPress to close the Advanced panel
+	// We'll apply the values when user clicks Apply button instead
+	currentLinkValue = {
+		...( currentLinkValue || {} ),
+		rel: newRel || '',
+	};
+	xfnLog( 'Stored rel value (will apply on Submit):', currentLinkValue );
+
+	// Visually enable Apply button when XFN has changed
+	const applyButton = linkControlRoot.querySelector(
+		'.block-editor-link-control__search-submit, button[type="submit"]'
 	);
 
-	// Add summary if there are selected relationships
-	if ( xfnValues.length > 0 ) {
-		html += `<div class="xfn-summary">`;
-		html += `<h4>${ __(
-			'Active Relationships:',
-			'link-extension-for-xfn'
-		) }</h4>`;
-		html += `<div class="xfn-pills">`;
-		xfnValues.forEach( ( rel ) => {
-			html += `<span class="xfn-pill xfn-pill-${ rel }">${ rel }</span> `;
-		} );
-		html += `</div></div>`;
+	if ( applyButton ) {
+		applyButton.removeAttribute( 'aria-disabled' );
+		applyButton.removeAttribute( 'disabled' );
+		applyButton.classList.add( 'xfn-apply-ready' );
 	}
-
-	html += `</div>`;
-
-	return html;
-}
-
-/**
- * Add event listeners to XFN collapsible section
- */
-function addXFNEventListeners( container, relInput ) {
-	const toggle = container.querySelector( '.xfn-section-toggle' );
-	const content = container.querySelector( '.xfn-section-content' );
-	const chevron = toggle.querySelector( '.xfn-chevron' );
-	const linkControlRoot =
-		container.closest( '.block-editor-link-control' ) || document;
-
-	const updateRelAttribute = () => {
-		const newRel = combineRelValues( currentXFNValues, currentOtherValues );
-		xfnLog( 'Updating XFN values:', {
-			xfnValues: currentXFNValues,
-			otherValues: currentOtherValues,
-			newRel,
-		} );
-
-		// Update the rel input field directly if it exists
-		if ( relInput ) {
-			relInput.value = newRel;
-			xfnLog( 'Updated rel input field to:', newRel );
-
-			// Trigger input event so React picks up the change
-			const inputEvent = new Event( 'input', { bubbles: true } );
-			relInput.dispatchEvent( inputEvent );
-
-			const changeEvent = new Event( 'change', { bubbles: true } );
-			relInput.dispatchEvent( changeEvent );
-		}
-
-		// Also store globally as a backup
-		window.pendingXFNRel = newRel;
-		window.pendingXFNUrl = currentLinkValue?.url;
-
-		xfnLog( 'Stored pending XFN rel:', window.pendingXFNRel );
-		xfnLog( 'Stored pending XFN url:', window.pendingXFNUrl );
-
-		// Don't call onChange during selection - only store values
-		// Calling onChange triggers WordPress to close the Advanced panel
-		// We'll apply the values when user clicks Apply button instead
-		currentLinkValue = {
-			...( currentLinkValue || {} ),
-			rel: newRel || '',
-		};
-		xfnLog( 'Stored rel value (will apply on Submit):', currentLinkValue );
-
-		// Visually enable Apply button when XFN has changed
-		const applyButton = linkControlRoot.querySelector(
-			'.block-editor-link-control__search-submit, button[type="submit"]'
-		);
-
-		if ( applyButton ) {
-			applyButton.removeAttribute( 'aria-disabled' );
-			applyButton.removeAttribute( 'disabled' );
-			applyButton.classList.add( 'xfn-apply-ready' );
-		}
-
-		// Update the visual summary and count badge
-		updateXFNSummary( container );
-		updateCountBadge( toggle );
-	};
-
-	// Toggle functionality
-	toggle.addEventListener( 'click', ( e ) => {
-		e.preventDefault();
-		e.stopPropagation();
-		const isExpanded = toggle.getAttribute( 'aria-expanded' ) === 'true';
-		const newState = ! isExpanded;
-
-		toggle.setAttribute( 'aria-expanded', newState );
-		content.style.display = newState ? 'block' : 'none';
-		chevron.style.transform = newState ? 'rotate(180deg)' : 'rotate(0deg)';
-	} );
-
-	// Handle button clicks
-	container
-		.querySelectorAll( '.xfn-button-group .components-button' )
-		.forEach( ( button ) => {
-			button.addEventListener( 'click', ( e ) => {
-				e.preventDefault();
-				e.stopPropagation(); // Prevent event bubbling that might collapse the section
-
-				const category =
-					e.target.closest( '.xfn-category' ).dataset.category;
-				const value = e.target.dataset.value;
-				const buttonGroup = e.target.closest( '.xfn-button-group' );
-
-				if ( XFN_RELATIONSHIPS[ category ].type === 'radio' ) {
-					// Remove all values from this category
-					const categoryValues = XFN_RELATIONSHIPS[
-						category
-					].options.map( ( opt ) => opt.value );
-					currentXFNValues = currentXFNValues.filter(
-						( val ) => ! categoryValues.includes( val )
-					);
-
-					// Add new value if not empty
-					if ( value ) {
-						currentXFNValues.push( value );
-					}
-
-					// Update button states in group
-					buttonGroup
-						.querySelectorAll( '.components-button' )
-						.forEach( ( btn ) => {
-							btn.classList.remove( 'is-pressed' );
-						} );
-					e.target.classList.add( 'is-pressed' );
-				} else {
-					// Toggle checkbox behavior
-					const isPressed =
-						e.target.classList.contains( 'is-pressed' );
-
-					if ( isPressed ) {
-						currentXFNValues = currentXFNValues.filter(
-							( val ) => val !== value
-						);
-						e.target.classList.remove( 'is-pressed' );
-					} else {
-						if ( ! currentXFNValues.includes( value ) ) {
-							currentXFNValues.push( value );
-						}
-						e.target.classList.add( 'is-pressed' );
-					}
-				}
-
-				updateRelAttribute();
-			} );
-		} );
-}
-
-/**
- * Update XFN visual summary
- */
-function updateXFNSummary( container ) {
-	let summaryContainer = container.querySelector( '.xfn-summary' );
-
-	if ( currentXFNValues.length === 0 ) {
-		if ( summaryContainer ) {
-			summaryContainer.remove();
-		}
-		return;
-	}
-
-	if ( ! summaryContainer ) {
-		summaryContainer = document.createElement( 'div' );
-		summaryContainer.className = 'xfn-summary';
-		container
-			.querySelector( '.xfn-section-content' )
-			.appendChild( summaryContainer );
-	}
-
-	let html = `<h4>${ __(
-		'Active Relationships:',
-		'link-extension-for-xfn'
-	) }</h4>`;
-	html += `<div class="xfn-pills">`;
-	currentXFNValues.forEach( ( rel ) => {
-		html += `<span class="xfn-pill xfn-pill-${ rel }">${ rel }</span> `;
-	} );
-	html += `</div>`;
-
-	summaryContainer.innerHTML = html;
-}
-
-/**
- * Update count badge in toggle button
- */
-function updateCountBadge( toggle ) {
-	let badge = toggle.querySelector( '.xfn-count-badge' );
-
-	if ( currentXFNValues.length === 0 ) {
-		if ( badge ) {
-			badge.remove();
-		}
-		return;
-	}
-
-	if ( ! badge ) {
-		badge = document.createElement( 'span' );
-		badge.className = 'xfn-count-badge';
-		toggle.insertBefore( badge, toggle.querySelector( '.xfn-chevron' ) );
-	}
-
-	badge.textContent = currentXFNValues.length;
 }
 
 /**
@@ -1279,6 +758,8 @@ function applyXFNToCreatedLink() {
  */
 function startXFNMonitoring() {
 	const observer = new MutationObserver( ( mutations ) => {
+		unmountDetachedRoots();
+
 		mutations.forEach( ( mutation ) => {
 			if ( mutation.type === 'childList' ) {
 				const addedNodes = Array.from( mutation.addedNodes );

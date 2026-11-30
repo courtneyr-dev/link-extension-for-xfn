@@ -8,7 +8,8 @@
 		'wp-data',
 		'wp-element',
 		'wp-hooks',
-		'wp-i18n'
+		'wp-i18n',
+		'wp-primitives'
 	),
-	'version' => '1eeea0876e703f063415'
+	'version' => 'aae03a3b4f6b1d66b0a7'
 );
