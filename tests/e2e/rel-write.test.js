@@ -158,18 +158,27 @@ test( 'a newer edit made after Apply and a block switch is kept', async () => {
 	const section = await openXfnSection( page );
 	await option( section, 'radio', 'Friend' ).check();
 
-	// Apply, select B and save a newer rel on A, all in one task.
-	await page.evaluate(
+	// Apply, read A, select B and save a newer rel on A, all in one task.
+	const relAfterApply = await page.evaluate(
 		( [ apply, a, b ] ) => {
 			document.querySelector( apply ).click();
 			const editor = window.wp.data.dispatch( 'core/block-editor' );
+			const applied = window.wp.data
+				.select( 'core/block-editor' )
+				.getBlockAttributes( a ).content;
 			editor.selectBlock( b );
 			editor.updateBlockAttributes( a, {
 				content:
 					'<a href="https://late-a.example/" rel="kin colleague">Late A</a>',
 			} );
+			return String( applied ).match( /rel="([^"]*)"/ )?.[ 1 ] ?? '';
 		},
 		[ APPLY, aId, bId ]
+	);
+	assert.deepEqual(
+		relTokens( relAfterApply ),
+		[ 'friend', 'kin' ],
+		'Apply writes A in the same event.'
 	);
 	await page.waitForTimeout( 1500 );
 
@@ -376,4 +385,306 @@ test( 'a post saved by 1.1.3 loads valid, serializes unchanged and reads back', 
 		"The Navigation Link's metadata.rel reads back."
 	);
 	await page.keyboard.press( 'Escape' );
+} );
+
+/**
+ * Count changes to one block's content from now on.
+ *
+ * @param {string} clientId Block.
+ */
+function countWrites( clientId ) {
+	return page.evaluate( ( id ) => {
+		const { select, subscribe } = window.wp.data;
+		const read = () =>
+			String(
+				select( 'core/block-editor' ).getBlockAttributes( id ).content
+			);
+		let last = read();
+		window.xfnTestWrites = 0;
+		subscribe( () => {
+			const now = read();
+			if ( now !== last ) {
+				last = now;
+				window.xfnTestWrites++;
+			}
+		} );
+	}, clientId );
+}
+
+const notSavedNotice = () =>
+	page.evaluate( () =>
+		window.wp.data
+			.select( 'core/notices' )
+			.getNotices()
+			.some(
+				( notice ) => notice.id === 'link-extension-for-xfn/not-saved'
+			)
+	);
+
+for ( const order of [ 'Alpha first', 'Bravo first' ] ) {
+	test( `adjacent links, ${ order }: a URL edit that joins them writes no XFN and says so`, async () => {
+		await openEditor( page );
+		const alpha =
+			'<a href="https://adjacent.example/a" rel="friend">Alpha</a>';
+		const bravo = '<a href="https://adjacent.example/b">Bravo</a>';
+		const [ id ] = await insertBlocks(
+			page,
+			paragraph( order === 'Alpha first' ? alpha + bravo : bravo + alpha )
+		);
+		await openInlineLink( page, 'Alpha' );
+		const section = await openXfnSection( page );
+		await control()
+			.locator( '.block-editor-link-control__search-input input' )
+			.fill( 'https://adjacent.example/b' );
+		await option( section, 'checkbox', 'Met' ).check();
+		await countWrites( id );
+		await page.locator( APPLY ).click();
+		await settle();
+
+		const anchors = await anchorsInEditor( page );
+		assert.ok(
+			anchors.every( ( a ) => a.href === 'https://adjacent.example/b' ),
+			`The URL edit stays: ${ JSON.stringify( anchors ) }`
+		);
+		assert.ok(
+			anchors.every( ( a ) =>
+				relTokens( a.rel ).every(
+					( token ) => ! [ 'friend', 'met' ].includes( token )
+				)
+			),
+			`No XFN lands on the joined link: ${ JSON.stringify( anchors ) }`
+		);
+		assert.equal(
+			await page.evaluate( () => window.xfnTestWrites ),
+			1,
+			"One write: Core's."
+		);
+		assert.equal( await notSavedNotice(), true );
+	} );
+}
+
+test( 'a URL Core rejects writes no XFN, by Apply or by Enter', async () => {
+	for ( const submit of [ 'Apply', 'Enter' ] ) {
+		await openEditor( page );
+		await insertBlocks(
+			page,
+			paragraph(
+				'<a href="https://reject.example/a" rel="kin">Reject</a>'
+			)
+		);
+		await openInlineLink( page, 'Reject' );
+		const section = await openXfnSection( page );
+		const url = control().locator(
+			'.block-editor-link-control__search-input input'
+		);
+		await url.fill( 'bad url' );
+		await option( section, 'checkbox', 'Met' ).check();
+		if ( submit === 'Apply' ) {
+			await page.locator( APPLY ).click();
+		} else {
+			await url.press( 'Enter' );
+		}
+		await settle();
+
+		const [ anchor ] = await anchorsInEditor( page );
+		assert.equal( anchor.href, 'https://reject.example/a', submit );
+		assert.deepEqual( relTokens( anchor.rel ), [ 'kin' ], submit );
+	}
+} );
+
+/**
+ * Insert a Navigation block backed by a saved menu and wait for its links.
+ *
+ * @param {string} content Navigation Link block markup.
+ * @param {number} count   Number of links in it.
+ * @return {Promise<{navigationId: string, linkIds: string[]}>} Client IDs.
+ */
+async function insertSavedNavigation( content, count ) {
+	const ref = await page.evaluate(
+		async ( markup ) =>
+			(
+				await window.wp.apiFetch( {
+					path: '/wp/v2/navigation',
+					method: 'POST',
+					data: {
+						title: 'XFN test menu',
+						content: markup,
+						status: 'publish',
+					},
+				} )
+			).id,
+		content
+	);
+	const [ navigationId ] = await insertBlocks(
+		page,
+		`<!-- wp:navigation {"ref":${ ref }} /-->`
+	);
+	await page.waitForFunction(
+		( [ id, n ] ) =>
+			window.wp.data.select( 'core/block-editor' ).getBlockOrder( id )
+				.length === n,
+		[ navigationId, count ]
+	);
+	const linkIds = await page.evaluate(
+		( id ) =>
+			window.wp.data.select( 'core/block-editor' ).getBlockOrder( id ),
+		navigationId
+	);
+	return { navigationId, linkIds };
+}
+
+const navLinks = () =>
+	page.evaluate( () => {
+		const editor = window.wp.data.select( 'core/block-editor' );
+		return editor
+			.getBlocksByName( 'core/navigation-link' )
+			.map( ( id ) => editor.getBlockAttributes( id ) );
+	} );
+
+test( 'navigation: a sibling selected while its neighbor is replaced keeps its own rel', async () => {
+	await openEditor( page );
+	const { navigationId, linkIds } = await insertSavedNavigation(
+		'<!-- wp:navigation-link {"label":"Alpha","url":"https://swap.example/a","rel":"sponsored","kind":"custom"} /--><!-- wp:navigation-link {"label":"Bravo","url":"https://swap.example/other","rel":"ugc kin","kind":"custom"} /-->',
+		2
+	);
+	const [ alphaId, bravoId ] = linkIds;
+	await openNavigationLink( page, alphaId );
+	const section = await openXfnSection( page );
+	await control()
+		.locator( '.block-editor-link-control__search-input input' )
+		.fill( 'https://swap.example/b' );
+	await option( section, 'radio', 'Friend' ).check();
+
+	// When Core's update for Alpha lands, replace Alpha with a copy and
+	// select Bravo, before the Apply event finishes.
+	await page.evaluate(
+		( [ navId, aId, bId ] ) => {
+			const { select, dispatch, subscribe } = window.wp.data;
+			let done = false;
+			const unsubscribe = subscribe( () => {
+				const alpha =
+					select( 'core/block-editor' ).getBlockAttributes( aId );
+				if ( done || ! alpha?.url?.includes( 'swap.example/b' ) ) {
+					return;
+				}
+				done = true;
+				unsubscribe();
+				const blocks = select( 'core/block-editor' )
+					.getBlocks( navId )
+					.map( ( block ) =>
+						block.clientId === aId
+							? window.wp.blocks.cloneBlock( block )
+							: block
+					);
+				dispatch( 'core/block-editor' ).replaceInnerBlocks(
+					navId,
+					blocks,
+					false
+				);
+				dispatch( 'core/block-editor' ).selectBlock( bId );
+			} );
+		},
+		[ navigationId, alphaId, bravoId ]
+	);
+	await page.locator( APPLY ).click();
+	await settle();
+
+	const links = await navLinks();
+	const bravo = links.find( ( a ) => a.label === 'Bravo' );
+	assert.equal( bravo.url, 'https://swap.example/other' );
+	assert.deepEqual( relTokens( bravo.rel ), [ 'kin', 'ugc' ] );
+	const alpha = links.find( ( a ) => a.url === 'https://swap.example/b' );
+	assert.ok( alpha, JSON.stringify( links ) );
+	assert.deepEqual( relTokens( alpha.rel ), [ 'friend', 'sponsored' ] );
+} );
+
+test( 'navigation: XFN-only Apply after the link was replaced writes nothing and says so', async () => {
+	await openEditor( page );
+	const { navigationId, linkIds } = await insertSavedNavigation(
+		'<!-- wp:navigation-link {"label":"Alpha","url":"https://gone.example/a","rel":"sponsored","kind":"custom"} /--><!-- wp:navigation-link {"label":"Bravo","url":"https://gone.example/other","rel":"ugc kin","kind":"custom"} /-->',
+		2
+	);
+	const [ alphaId, bravoId ] = linkIds;
+	await openNavigationLink( page, alphaId );
+	const section = await openXfnSection( page );
+	await option( section, 'radio', 'Friend' ).check();
+
+	// Replace Alpha and select Bravo as Apply is pressed, before any
+	// handler on the editor runs.
+	await page.evaluate(
+		( [ apply, navId, aId, bId ] ) => {
+			const { select, dispatch } = window.wp.data;
+			document.addEventListener(
+				'click',
+				( event ) => {
+					if ( ! event.target.closest( apply ) ) {
+						return;
+					}
+					const blocks = select( 'core/block-editor' )
+						.getBlocks( navId )
+						.map( ( block ) =>
+							block.clientId === aId
+								? window.wp.blocks.cloneBlock( block )
+								: block
+						);
+					dispatch( 'core/block-editor' ).replaceInnerBlocks(
+						navId,
+						blocks,
+						false
+					);
+					dispatch( 'core/block-editor' ).selectBlock( bId );
+				},
+				{ capture: true, once: true }
+			);
+		},
+		[ APPLY, navigationId, alphaId, bravoId ]
+	);
+	await page.locator( APPLY ).click();
+	await settle();
+
+	const links = await navLinks();
+	assert.deepEqual(
+		relTokens( links.find( ( a ) => a.label === 'Bravo' ).rel ),
+		[ 'kin', 'ugc' ]
+	);
+	assert.deepEqual(
+		relTokens( links.find( ( a ) => a.label === 'Alpha' ).rel ),
+		[ 'sponsored' ]
+	);
+	assert.equal( await notSavedNotice(), true );
+} );
+
+test( 'navigation: one Apply of URL, label and XFN is one undo step', async () => {
+	await openEditor( page );
+	const { linkIds } = await insertSavedNavigation(
+		'<!-- wp:navigation-link {"label":"Alpha","url":"https://undo.example/a","rel":"sponsored","kind":"custom"} /-->',
+		1
+	);
+	await openNavigationLink( page, linkIds[ 0 ] );
+	const section = await openXfnSection( page );
+	await control()
+		.locator( '.block-editor-link-control__search-input input' )
+		.fill( 'https://undo.example/b' );
+	await control()
+		.locator( '.block-editor-link-control__text-content input' )
+		.fill( 'Alpha changed' );
+	await option( section, 'radio', 'Friend' ).check();
+	await page.locator( APPLY ).click();
+	await settle();
+
+	let [ link ] = await navLinks();
+	assert.equal( link.url, 'https://undo.example/b' );
+	assert.equal( link.label, 'Alpha changed' );
+	assert.deepEqual( relTokens( link.rel ), [ 'friend', 'sponsored' ] );
+
+	await page.evaluate( () =>
+		window.wp.data.dispatch( 'core/editor' ).undo()
+	);
+	await page.waitForTimeout( 500 );
+	[ link ] = await navLinks();
+	assert.deepEqual(
+		{ url: link.url, label: link.label, rel: link.rel },
+		{ url: 'https://undo.example/a', label: 'Alpha', rel: 'sponsored' },
+		'One undo restores URL, label and rel together.'
+	);
 } );

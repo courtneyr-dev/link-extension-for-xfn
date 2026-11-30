@@ -53,3 +53,28 @@ test( 'a ring that focus adds is measured', async () => {
 	assert.ok( ! ( result instanceof Error ), String( result ) );
 	assert.equal( Math.round( result.ratio ), 21 );
 } );
+
+test( 'a shadow pulled inside the box by negative spread is no indicator', async () => {
+	const result = await measure( '#b:focus { box-shadow: 0 0 0 -2px #000; }' );
+	assert.ok( result instanceof Error, JSON.stringify( result ) );
+} );
+
+test( 'a shadow covered by a wider opaque shadow in front is no indicator', async () => {
+	const result = await measure(
+		'#b:focus { box-shadow: 0 0 0 4px #fff, 0 0 0 2px #000; }'
+	);
+	assert.ok(
+		result instanceof Error || result.ratio < 3,
+		JSON.stringify( result )
+	);
+} );
+
+test( 'an inset ring the same color as the control is no indicator', async () => {
+	const result = await measure(
+		'#b { background: #000; color: #fff; } #b:focus { box-shadow: inset 0 0 0 2px #000; }'
+	);
+	assert.ok(
+		result instanceof Error || result.ratio < 3,
+		JSON.stringify( result )
+	);
+} );

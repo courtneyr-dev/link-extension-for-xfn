@@ -14,6 +14,7 @@ import {
 	linkFormatsAddedBy,
 	replaceFormat,
 	withRel,
+	linkEditMerged,
 } from '../rel.js';
 import { XFN_RELATIONSHIPS } from '../relationships.js';
 
@@ -291,4 +292,62 @@ test( 'a rel write changes one link format, not others with the same URL', () =>
 		{ url: 'https://same.test/' },
 		'An empty rel removes the attribute.'
 	);
+} );
+
+const linkTo = ( url, rel ) => ( {
+	type: 'core/link',
+	attributes: rel ? { url, rel } : { url },
+} );
+const valueOf = ( text, runs ) => {
+	const formats = [];
+	runs.forEach( ( [ format, start, end ] ) => {
+		for ( let i = start; i < end; i++ ) {
+			formats[ i ] = [ format ];
+		}
+	} );
+	return { text, formats, replacements: [], start: 0, end: 0 };
+};
+
+test( 'an edit that joins two adjacent links counts as a merge', () => {
+	const alpha = linkTo( 'https://e.test/a', 'friend' );
+	const bravo = linkTo( 'https://e.test/b' );
+	const before = valueOf( 'AlphaBravo', [
+		[ alpha, 0, 5 ],
+		[ bravo, 5, 10 ],
+	] );
+	const joined = linkTo( 'https://e.test/b' );
+	const after = valueOf( 'AlphaBravo', [ [ joined, 0, 10 ] ] );
+	assert.equal( linkEditMerged( before, after, true, 0 ), true );
+
+	const kept = valueOf( 'AlphaBravo', [
+		[ linkTo( 'https://e.test/c' ), 0, 5 ],
+		[ bravo, 5, 10 ],
+	] );
+	assert.equal( linkEditMerged( before, kept, true, 0 ), false );
+
+	const unlinked = valueOf( 'AlphaBravo', [ [ bravo, 5, 10 ] ] );
+	assert.equal(
+		linkEditMerged( before, unlinked, true, 0 ),
+		false,
+		'Removing the link is not a merge.'
+	);
+
+	const added = valueOf( 'AlphaBravo', [ [ bravo, 0, 10 ] ] );
+	const plain = valueOf( 'AlphaBravo', [ [ bravo, 5, 10 ] ] );
+	assert.equal(
+		linkEditMerged( plain, added, false, 0 ),
+		true,
+		'A new link that joins its neighbor is a merge.'
+	);
+} );
+
+test( 'withRel writes to the attribute Core maps to rel', () => {
+	const format = {
+		type: 'core/link',
+		attributes: { url: 'u', relationship: 'kin' },
+	};
+	assert.deepEqual( withRel( format, 'kin met', 'relationship' ).attributes, {
+		url: 'u',
+		relationship: 'kin met',
+	} );
 } );

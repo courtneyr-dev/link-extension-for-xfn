@@ -74,7 +74,8 @@ async function choose( labels ) {
 		await section.getByText( label, { exact: true } ).click();
 	}
 	await page.locator( '.block-editor-link-control__search-submit' ).click();
-	// The Apply handler writes rel in retries up to 1s after the click.
+	// Apply writes rel in the click itself; the wait leaves room for the
+	// editor to settle before the result is read.
 	await page.waitForTimeout( 1500 );
 	await page.keyboard.press( 'Escape' );
 	await page.waitForTimeout( 300 );
@@ -186,7 +187,7 @@ test( 'stored XFN links load as valid blocks and serialize unchanged', async () 
 	results.storedContent = stored.content;
 } );
 
-test( 'saved output matches the recording from main', () => {
+test( 'saved output matches the recording from main, with Me alone (XFN 1.1)', () => {
 	assert.deepEqual( Object.keys( results ).sort(), [
 		'navigationLink',
 		'paragraphContent',
