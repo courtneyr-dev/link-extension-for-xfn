@@ -213,7 +213,26 @@ export function focusIndicatorContrast( p ) {
 			);
 		}
 		if ( ! candidates.length ) {
-			throw new Error( 'The focused element shows no focus indicator.' );
+			const describe = ( node, pseudo ) => {
+				const s = window.getComputedStyle( node, pseudo );
+				return `${ node.tagName.toLowerCase() }.${ node.className }${
+					pseudo ?? ''
+				} outline: ${ s.outlineStyle } ${ s.outlineWidth } ${
+					s.outlineColor
+				}; box-shadow: ${ s.boxShadow }; border: ${ s.borderColor }`;
+			};
+			throw new Error(
+				[
+					'The focused element shows no focus indicator.',
+					describe( el ),
+					describe( el, '::before' ),
+					describe( el, '::after' ),
+					el.labels?.[ 0 ] && describe( el.labels[ 0 ] ),
+					describe( el.parentElement ),
+				]
+					.filter( Boolean )
+					.join( '\n' )
+			);
 		}
 
 		// Walk out to the first opaque background; refuse to guess past a
