@@ -142,7 +142,11 @@ test( 'navigation link: a new URL and an XFN choice applied together both land',
 	assert.equal( links.length, 1, JSON.stringify( links ) );
 	const [ attributes ] = links;
 	assert.equal( attributes.url, 'https://nav-b.example/' );
-	assert.deepEqual( relTokens( attributes.rel ), [ 'friend', 'sponsored' ] );
+	assert.deepEqual(
+		relTokens( attributes.rel ),
+		[ 'friend', 'sponsored' ],
+		JSON.stringify( await page.evaluate( () => window.__xfnDebug ) )
+	);
 } );
 
 test( 'a newer edit made after Apply and a block switch is kept', async () => {

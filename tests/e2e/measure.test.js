@@ -32,7 +32,7 @@ after( async () => {
  */
 async function measure( css ) {
 	await page.setContent(
-		`<style>body { background: #fff; } #b { outline: none; } ${ css }</style><button id="b">B</button>`
+		`<style>body { background: #fff; } #b { outline: none; } ${ css }</style><button id="b">B</button><button id="o">O</button>`
 	);
 	await page.keyboard.press( 'Tab' );
 	return focusIndicatorContrast( page ).catch( ( error ) => error );

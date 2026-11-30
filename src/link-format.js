@@ -160,6 +160,12 @@ export function startSectionSession( control, isBlockLevelLink ) {
 		session.control = control;
 	}
 	sectionSession = session;
+	( window.__xfnDebug ??= [] ).push( {
+		at: 'start',
+		kind: session?.kind,
+		clientId,
+		isBlockLevelLink,
+	} );
 	return session;
 }
 
@@ -170,6 +176,20 @@ export function startSectionSession( control, isBlockLevelLink ) {
  */
 export function writeOnApply( target ) {
 	const session = sectionSession;
+	( window.__xfnDebug ??= [] ).push( {
+		at: 'apply',
+		kind: session?.kind,
+		sameControl:
+			target.closest?.( '.block-editor-link-control' ) ===
+			session?.control,
+		xfn: session?.xfn,
+		applied: session?.applied,
+		exists: Boolean(
+			session &&
+			select( 'core/block-editor' ).getBlock( session.clientId )
+		),
+		selected: select( 'core/block-editor' ).getSelectedBlock()?.name,
+	} );
 	if (
 		! session ||
 		target.closest?.( '.block-editor-link-control' ) !== session.control

@@ -13,5 +13,5 @@
 		'wp-primitives',
 		'wp-rich-text'
 	),
-	'version' => '2ae570f6c94c89984df2'
+	'version' => '36e2dfff544a4582eb5c'
 );

@@ -245,13 +245,26 @@ export function focusIndicatorContrast( p ) {
 
 		// Compare with the same element unfocused: only what focus adds
 		// counts as the indicator.
-		el.blur();
+		// Move focus to another button in the same popover: blurring to the
+		// page would close the popover.
+		const host = el.closest( '.components-popover' ) ?? document.body;
+		const other = [
+			...host.querySelectorAll( 'button:not([disabled])' ),
+		].find( ( node ) => node !== el && node.offsetParent !== null );
+		if ( ! other ) {
+			throw new Error( 'No other button to move focus to.' );
+		}
+		other.focus();
 		await settleAnimations();
 		const unfocused = window.getComputedStyle( el );
 		const unfocusedOutline = outlineOf( unfocused );
 		const unfocusedLayers = paintedLayers( unfocused );
 		el.focus();
 		await settleAnimations();
+		// eslint-disable-next-line @wordpress/no-global-active-element -- Runs in the page.
+		if ( document.activeElement !== el || ! el.isConnected ) {
+			throw new Error( 'Focus did not return to the measured element.' );
+		}
 
 		const candidates = [];
 		if ( focusedOutline && focusedOutline !== unfocusedOutline ) {
