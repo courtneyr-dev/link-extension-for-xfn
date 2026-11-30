@@ -35,6 +35,7 @@
 /.phpunit.result.cache
 /test-results
 /playwright-report
+/.wp-env.json
 
 # Build configuration
 /package.json
