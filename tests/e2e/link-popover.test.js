@@ -224,9 +224,7 @@ test( 'keyboard: Tab enters a group, arrows move within radios, Space toggles a 
 	const radioRing = await focusIndicatorContrast( page );
 	assert.ok(
 		radioRing.ratio >= 3,
-		`Radio focus ring ${ radioRing.indicator } on ${ radioRing.background } is ${ radioRing.ratio.toFixed(
-			2
-		) }:1`
+		`Radio focus ring ${ radioRing.indicator } on ${ radioRing.background } is ${ radioRing.ratio.toFixed( 3 ) }:1`
 	);
 
 	await page.keyboard.press( 'ArrowLeft' );
@@ -253,9 +251,7 @@ test( 'keyboard: Tab enters a group, arrows move within radios, Space toggles a 
 	const checkboxRing = await focusIndicatorContrast( page );
 	assert.ok(
 		checkboxRing.ratio >= 3,
-		`Checkbox focus ring ${ checkboxRing.indicator } on ${ checkboxRing.background } is ${ checkboxRing.ratio.toFixed(
-			2
-		) }:1`
+		`Checkbox focus ring ${ checkboxRing.indicator } on ${ checkboxRing.background } is ${ checkboxRing.ratio.toFixed( 3 ) }:1`
 	);
 
 	await page.keyboard.press( 'Space' );

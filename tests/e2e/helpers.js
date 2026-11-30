@@ -37,11 +37,17 @@ export async function logIn( contextOptions = {} ) {
 	} );
 	const page = await context.newPage();
 	page.setDefaultTimeout( 15000 );
-	await page.goto( `${ BASE_URL }/wp-login.php` );
-	await page.fill( '#user_login', process.env.XFN_E2E_USER );
-	await page.fill( '#user_pass', process.env.XFN_E2E_PASS );
-	await page.click( '#wp-submit' );
-	await page.waitForURL( /\/wp-admin\// );
+	try {
+		await page.goto( `${ BASE_URL }/wp-login.php` );
+		await page.fill( '#user_login', process.env.XFN_E2E_USER );
+		await page.fill( '#user_pass', process.env.XFN_E2E_PASS );
+		await page.click( '#wp-submit' );
+		await page.waitForURL( /\/wp-admin\// );
+	} catch ( error ) {
+		// Close the browser, or its process keeps the test run from exiting.
+		await browser.close();
+		throw error;
+	}
 	return { browser, page };
 }
 
