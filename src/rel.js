@@ -103,7 +103,8 @@ export function getBlockRel( blockType, attributes ) {
  */
 export function setBlockXfn( blockType, attributes, xfnValues ) {
 	const { other } = parseRelAttribute( getBlockRel( blockType, attributes ) );
-	const rel = combineRelValues( xfnValues, other ) || undefined;
+	const rel =
+		combineRelValues( normalizeXfn( xfnValues ), other ) || undefined;
 
 	if ( ! hasRelAttribute( blockType ) ) {
 		return { metadata: { ...attributes.metadata, rel } };
@@ -158,18 +159,134 @@ export function submenuRendersLink( attributes, context = {} ) {
  * @return {string[]} The new list of XFN tokens.
  */
 export function nextXfnValues( xfnValues, category, value, isChecked ) {
+	// XFN 1.1: "me" can't be combined with any other XFN value.
+	if ( value === 'me' && isChecked ) {
+		return [ 'me' ];
+	}
+	const values =
+		value && isChecked
+			? xfnValues.filter( ( val ) => val !== 'me' )
+			: xfnValues;
+
 	if ( category.type === 'radio' ) {
 		const categoryValues = category.options.map( ( opt ) => opt.value );
-		const kept = xfnValues.filter(
+		const kept = values.filter(
 			( val ) => ! categoryValues.includes( val )
 		);
 		return value ? [ ...kept, value ] : kept;
 	}
 
 	if ( isChecked ) {
-		return xfnValues.includes( value )
-			? xfnValues
-			: [ ...xfnValues, value ];
+		return values.includes( value ) ? values : [ ...values, value ];
 	}
-	return xfnValues.filter( ( val ) => val !== value );
+	return values.filter( ( val ) => val !== value );
+}
+
+/**
+ * XFN tokens as they may be written: no repeats, and "me" alone when it's
+ * there (XFN 1.1, https://gmpg.org/xfn/11#identity).
+ *
+ * @param {string[]} xfnValues XFN tokens.
+ * @return {string[]} Tokens safe to write.
+ */
+export function normalizeXfn( xfnValues ) {
+	const unique = [ ...new Set( xfnValues ) ];
+	return unique.includes( 'me' ) ? [ 'me' ] : unique;
+}
+
+/**
+ * Tokens Core's inline link settings own: "Open in new tab" writes
+ * noopener (older Core wrote "noreferrer noopener" too) and "Mark as
+ * nofollow" writes nofollow.
+ */
+const CORE_LINK_TOKENS = [ 'noopener', 'noreferrer', 'nofollow' ];
+
+/**
+ * Build the rel to write on a link.
+ *
+ * Every non-XFN token on the link before the edit stays, unless it's one
+ * Core's settings own and Core no longer emits it (the author turned that
+ * setting off). Tokens Core emits now are added. The XFN tokens are
+ * replaced with the chosen ones.
+ *
+ * @param {string}   previousRel rel on the link before the edit.
+ * @param {string}   emittedRel  rel Core wrote for this edit; pass
+ *                               previousRel when Core wrote nothing.
+ * @param {string[]} xfnValues   XFN tokens the link should carry.
+ * @return {string} The rel value, '' when nothing is left.
+ */
+export function mergeRel( previousRel, emittedRel, xfnValues ) {
+	const previous = parseRelAttribute( previousRel ).other;
+	const emitted = parseRelAttribute( emittedRel ).other;
+	const kept = previous.filter(
+		( token ) =>
+			! CORE_LINK_TOKENS.includes( token ) ||
+			emitted.includes( token ) ||
+			( token === 'noreferrer' && emitted.includes( 'noopener' ) )
+	);
+	return combineRelValues( normalizeXfn( xfnValues ), [
+		...kept,
+		...emitted,
+	] );
+}
+
+/**
+ * The link formats a rich-text change created: link format objects in
+ * the new value that aren't in the old one.
+ *
+ * @param {Object} oldValue Rich-text value before the change.
+ * @param {Object} newValue Rich-text value after the change.
+ * @return {Object[]} New link format objects.
+ */
+export function linkFormatsAddedBy( oldValue, newValue ) {
+	const before = new Set();
+	( oldValue?.formats ?? [] ).forEach( ( list ) =>
+		list?.forEach( ( format ) => before.add( format ) )
+	);
+	const added = new Set();
+	( newValue?.formats ?? [] ).forEach( ( list ) =>
+		list?.forEach( ( format ) => {
+			if ( format?.type === 'core/link' && ! before.has( format ) ) {
+				added.add( format );
+			}
+		} )
+	);
+	return [ ...added ];
+}
+
+/**
+ * A copy of a link format with its rel set, or removed when empty.
+ *
+ * @param {Object} format Link format.
+ * @param {string} rel    rel value.
+ * @return {Object} New format object.
+ */
+export function withRel( format, rel ) {
+	const { rel: previous, ...attributes } = format.attributes ?? {};
+	return {
+		...format,
+		attributes: rel ? { ...attributes, rel } : attributes,
+	};
+}
+
+/**
+ * Swap one format object for another wherever it appears in a rich-text
+ * value. Only that object changes, so another link with the same URL or
+ * the same attributes keeps its own format.
+ *
+ * @param {Object} value       Rich-text value.
+ * @param {Object} target      Format object to replace.
+ * @param {Object} replacement Format object to put in its place.
+ * @return {Object} New rich-text value.
+ */
+export function replaceFormat( value, target, replacement ) {
+	const swap = ( list ) =>
+		list?.map( ( format ) => ( format === target ? replacement : format ) );
+	return {
+		...value,
+		formats: value.formats.map( swap ),
+		...( value.activeFormats && {
+			activeFormats: swap( value.activeFormats ),
+		} ),
+	};
 }
