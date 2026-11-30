@@ -172,16 +172,15 @@ export function startSectionSession( control, isBlockLevelLink ) {
 /**
  * Write the open section's XFN choice after Core has handled Apply.
  *
- * @param {Element} target Element the Apply click or Enter came from.
+ * @param {Element|null} control Link control the Apply click or Enter came
+ *                               from.
  */
-export function writeOnApply( target ) {
+export function writeOnApply( control ) {
 	const session = sectionSession;
 	( window.__xfnDebug ??= [] ).push( {
 		at: 'apply',
 		kind: session?.kind,
-		sameControl:
-			target.closest?.( '.block-editor-link-control' ) ===
-			session?.control,
+		sameControl: control === session?.control,
 		xfn: session?.xfn,
 		applied: session?.applied,
 		exists: Boolean(
@@ -192,7 +191,8 @@ export function writeOnApply( target ) {
 	} );
 	if (
 		! session ||
-		target.closest?.( '.block-editor-link-control' ) !== session.control
+		! control ||
+		control !== session.control
 	) {
 		return;
 	}

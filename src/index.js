@@ -310,9 +310,9 @@ const listeningRoots = new WeakSet();
 /**
  * Listen for Apply on the React root that renders the link popover.
  *
- * The listener is added after React's own on the same node, so it runs
- * after Core has handled the click or Enter, even when Core stops the
- * event from bubbling further. One listener per root, so reopening the
+ * The bubble listener is added after React's own on the same node, so it
+ * runs after Core has handled the click or Enter, even when Core stops
+ * the event from bubbling further. One listener per root, so reopening the
  * popover or its Advanced section never adds a second write.
  *
  * @param {Element} linkControls The link control.
@@ -331,26 +331,45 @@ function listenForApply( linkControls ) {
 		return;
 	}
 	listeningRoots.add( root );
-	root.addEventListener( 'click', ( event ) => {
-		if (
-			event.target.closest?.(
-				'.block-editor-link-control__search-submit'
-			)
-		) {
-			writeOnApply( event.target );
-		}
-	} );
-	root.addEventListener( 'keydown', ( event ) => {
+
+	// Note the link control in the capture phase, while the DOM is intact:
+	// by the bubble phase Core may have left edit mode and removed Apply.
+	const controls = new WeakMap();
+	const isSubmit = ( event ) => {
 		const { target } = event;
-		if (
+		if ( event.type === 'click' ) {
+			return Boolean(
+				target.closest?.( '.block-editor-link-control__search-submit' )
+			);
+		}
+		return (
 			event.key === 'Enter' &&
-			target.matches?.(
-				'input:not([type="checkbox"]):not([type="radio"]), textarea'
+			Boolean(
+				target.matches?.(
+					'input:not([type="checkbox"]):not([type="radio"]), textarea'
+				)
 			) &&
 			! target.closest( '.xfn-collapsible-section' )
-		) {
-			writeOnApply( target );
-		}
+		);
+	};
+	[ 'click', 'keydown' ].forEach( ( type ) => {
+		root.addEventListener(
+			type,
+			( event ) => {
+				if ( isSubmit( event ) ) {
+					controls.set(
+						event,
+						event.target.closest( '.block-editor-link-control' )
+					);
+				}
+			},
+			true
+		);
+		root.addEventListener( type, ( event ) => {
+			if ( controls.has( event ) ) {
+				writeOnApply( controls.get( event ) );
+			}
+		} );
 	} );
 }
 
