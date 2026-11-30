@@ -142,34 +142,3 @@ export function submenuRendersLink( attributes, context = {} ) {
 
 	return ! opensOnClick && Boolean( attributes.url );
 }
-
-/**
- * Apply one relationship choice to a list of XFN tokens.
- *
- * A radio category holds at most one of its tokens: choosing one replaces
- * the others, and choosing the empty value ("None") clears them. A checkbox
- * category adds or removes just the one token. New tokens go last, so the
- * saved rel keeps the order the author picked them in.
- *
- * @param {string[]} xfnValues Current XFN tokens.
- * @param {Object}   category  Category definition from XFN_RELATIONSHIPS.
- * @param {string}   value     Token chosen, or '' for a radio "None".
- * @param {boolean}  isChecked Whether the token is now selected.
- * @return {string[]} The new list of XFN tokens.
- */
-export function nextXfnValues( xfnValues, category, value, isChecked ) {
-	if ( category.type === 'radio' ) {
-		const categoryValues = category.options.map( ( opt ) => opt.value );
-		const kept = xfnValues.filter(
-			( val ) => ! categoryValues.includes( val )
-		);
-		return value ? [ ...kept, value ] : kept;
-	}
-
-	if ( isChecked ) {
-		return xfnValues.includes( value )
-			? xfnValues
-			: [ ...xfnValues, value ];
-	}
-	return xfnValues.filter( ( val ) => val !== value );
-}
