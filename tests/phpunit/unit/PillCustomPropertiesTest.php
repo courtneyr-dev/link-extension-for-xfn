@@ -15,7 +15,7 @@ class PillCustomPropertiesTest extends TestCase {
 	public function test_base_pill_rule_uses_custom_properties_with_text_color_fallbacks(): void {
 		$body = $this->get_rule_body( '.xfn-pill' );
 
-		$this->assertStringContainsString( 'background:var(--xfn-pill-bg,color-mix(insrgb,currentcolor8%,transparent))', $body );
+		$this->assertStringContainsString( 'background:var(--xfn-pill-bg,transparent)', $body );
 		$this->assertStringContainsString( 'border:1pxsolidvar(--xfn-pill-border,currentcolor)', $body );
 		$this->assertStringContainsString( 'color:var(--xfn-pill-color,currentcolor)', $body );
 		$this->assertStringContainsString( 'display:inline-flex', $body );

@@ -1,8 +1,9 @@
 /**
  * Relationship Directory block styles.
  *
- * Colors and type come from the theme; borders and the active filter use
- * the current text color, so they keep the theme's text contrast.
+ * Colors and type come from the theme. Nothing paints a fill behind text:
+ * borders, the active filter, and the placeholder use the current text
+ * color, so every label keeps the theme's own text contrast.
  */
 
 @import "../../styles/pills";
@@ -36,6 +37,14 @@
   background: transparent;
 }
 
+/* Browsers dim placeholders on their own (Chromium keeps #757575 on dark
+   themes); use the field's text color so the hint keeps the theme's contrast. */
+.xfn-directory__search-input::placeholder {
+  color: inherit;
+  opacity: 1;
+  font-style: italic;
+}
+
 .xfn-directory__search-input:focus-visible {
   outline: 2px solid currentcolor;
   outline-offset: 2px;
@@ -55,7 +64,8 @@
 }
 
 .xfn-directory__filter-btn:hover {
-  background: color-mix(in srgb, currentcolor 16%, transparent);
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
 }
 
 .xfn-directory__filter-btn:focus-visible {
@@ -66,7 +76,6 @@
 /* Active filter: thicker rule and bold label, so the state never rests on color alone.
    Two classes, because other XFN blocks on the page re-print the base .xfn-pill rule later. */
 .xfn-pill.xfn-pill--active {
-  background: color-mix(in srgb, currentcolor 16%, transparent);
   box-shadow: inset 0 0 0 1px currentcolor;
   font-weight: 700;
 }

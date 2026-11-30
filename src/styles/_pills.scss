@@ -3,8 +3,9 @@
  *
  * Used by the editor, tooltip, and block frontends.
  *
- * Pills inherit the surrounding text color, so they match any theme and
- * keep that theme's text contrast. Themes can restyle them through the
+ * Pills inherit the surrounding text color and paint no fill of their own,
+ * so their labels keep exactly the contrast of the theme or block colors
+ * behind them. Themes can restyle them through the
  * --xfn-pill-bg, --xfn-pill-border, and --xfn-pill-color custom
  * properties, globally or per relationship (.xfn-pill-friend,
  * .xfn-pill-met, .xfn-pill-co-worker, and so on).
@@ -31,7 +32,7 @@
   padding: 0.2em 0.6em;
   font-size: 0.8em;
   font-weight: 500;
-  background: var(--xfn-pill-bg, color-mix(in srgb, currentcolor 8%, transparent));
+  background: var(--xfn-pill-bg, transparent);
   color: var(--xfn-pill-color, currentcolor);
   border: 1px solid var(--xfn-pill-border, currentcolor);
   border-radius: 0.25em;

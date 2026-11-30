@@ -29,6 +29,9 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Install Chromium for the contrast test
+        run: npx playwright install --with-deps chromium
+
       - name: Unit tests
         run: npm run test:unit
 
