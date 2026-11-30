@@ -215,24 +215,61 @@ export function focusIndicatorContrast( p ) {
 		// colors) and draw the ring as a white gap plus a colored ring, so a
 		// transparent outline doesn't count and the shadow layer that stands
 		// out most from the background is the one judged.
-		const paintedLayers = ( computed ) =>
-			computed.boxShadow === 'none'
-				? []
-				: [
-						...computed.boxShadow.matchAll(
-							/((?:rgba?|oklch|oklab|lab|lch|color|hsla?)\([^)]*\))\s+(-?[\d.]+)px\s+(-?[\d.]+)px(?:\s+([\d.]+)px)?(?:\s+(-?[\d.]+)px)?(\s+inset)?/g
-						),
-					]
-						.filter(
-							( m ) =>
-								toRgba( m[ 1 ] )[ 3 ] > 0 &&
-								// A shadow with no offset, blur or spread
-								// paints nothing.
-								[ m[ 2 ], m[ 3 ], m[ 4 ], m[ 5 ] ].some(
-									( n ) => n && parseFloat( n ) !== 0
-								)
-						)
-						.map( ( m ) => m[ 0 ] );
+		// Shadow layers that paint something visible. An outer shadow is
+		// clipped to outside the border box, so it shows only where its
+		// shape (box + spread, shifted, blurred) reaches past the box; an
+		// inset one shows only with spread, blur or an offset. A layer is
+		// hidden when an opaque layer drawn in front of it covers it.
+		const paintedLayers = ( computed ) => {
+			if ( computed.boxShadow === 'none' ) {
+				return [];
+			}
+			const all = [
+				...computed.boxShadow.matchAll(
+					/((?:rgba?|oklch|oklab|lab|lch|color|hsla?)\([^)]*\))\s+(-?[\d.]+)px\s+(-?[\d.]+)px(?:\s+([\d.]+)px)?(?:\s+(-?[\d.]+)px)?(\s+inset)?/g
+				),
+			].map( ( m ) => {
+				const [ x, y, blur, spread ] = [
+					m[ 2 ],
+					m[ 3 ],
+					m[ 4 ],
+					m[ 5 ],
+				].map( ( n ) => parseFloat( n ?? '0' ) );
+				const reach = spread + blur;
+				return {
+					text: m[ 0 ],
+					color: m[ 1 ],
+					alpha: toRgba( m[ 1 ] )[ 3 ],
+					inset: Boolean( m[ 6 ] ),
+					// How far the layer reaches on each side.
+					sides: [ x + reach, -x + reach, y + reach, -y + reach ],
+					visible: m[ 6 ]
+						? reach > 0 || x !== 0 || y !== 0
+						: Math.max( x, -x, y, -y ) + reach > 0,
+				};
+			} );
+			return all
+				.filter(
+					( layer, index ) =>
+						layer.alpha > 0 &&
+						layer.visible &&
+						! all
+							.slice( 0, index )
+							.some(
+								( front ) =>
+									front.alpha === 1 &&
+									front.inset === layer.inset &&
+									front.sides.every(
+										( side, i ) => side >= layer.sides[ i ]
+									)
+							)
+				)
+				.map( ( { text, color, inset } ) => ( {
+					text,
+					color,
+					inset,
+				} ) );
+		};
 		const outlineOf = ( computed ) =>
 			computed.outlineStyle !== 'none' &&
 			parseFloat( computed.outlineWidth ) > 0 &&
@@ -268,12 +305,13 @@ export function focusIndicatorContrast( p ) {
 
 		const candidates = [];
 		if ( focusedOutline && focusedOutline !== unfocusedOutline ) {
-			candidates.push( focusedOutlineColor );
+			candidates.push( { color: focusedOutlineColor, inset: false } );
 		} else {
+			const before = unfocusedLayers.map( ( layer ) => layer.text );
 			candidates.push(
-				...focusedLayers
-					.filter( ( layer ) => ! unfocusedLayers.includes( layer ) )
-					.map( ( layer ) => layer.match( /^\S+\([^)]*\)/ )[ 0 ] )
+				...focusedLayers.filter(
+					( layer ) => ! before.includes( layer.text )
+				)
 			);
 		}
 		if ( ! candidates.length ) {
@@ -334,14 +372,27 @@ export function focusIndicatorContrast( p ) {
 			} );
 			return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 		};
-		const measure = ( color ) => {
+		// An inset ring is painted on the element's own background; an
+		// outer one on what's behind the element.
+		const own = window.getComputedStyle( el );
+		if ( own.backgroundImage !== 'none' ) {
+			throw new Error( 'Background image on the focused element.' );
+		}
+		const [ er, eg, eb, ea ] = toRgba( own.backgroundColor );
+		const elementBg = [
+			er * ea + bg[ 0 ] * ( 1 - ea ),
+			eg * ea + bg[ 1 ] * ( 1 - ea ),
+			eb * ea + bg[ 2 ] * ( 1 - ea ),
+		];
+		const measure = ( { color, inset } ) => {
+			const surface = inset ? elementBg : bg;
 			const [ ir, ig, ib, ia ] = toRgba( color );
 			const fg = [
-				ir * ia + bg[ 0 ] * ( 1 - ia ),
-				ig * ia + bg[ 1 ] * ( 1 - ia ),
-				ib * ia + bg[ 2 ] * ( 1 - ia ),
+				ir * ia + surface[ 0 ] * ( 1 - ia ),
+				ig * ia + surface[ 1 ] * ( 1 - ia ),
+				ib * ia + surface[ 2 ] * ( 1 - ia ),
 			];
-			const [ hi, lo ] = [ lum( fg ), lum( bg ) ].sort(
+			const [ hi, lo ] = [ lum( fg ), lum( surface ) ].sort(
 				( a, b ) => b - a
 			);
 			return { ratio: ( hi + 0.05 ) / ( lo + 0.05 ), indicator: color };

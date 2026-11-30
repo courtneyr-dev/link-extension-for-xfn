@@ -36,7 +36,9 @@ import XFNLinkSettings from './link-settings';
 import {
 	wrapCoreLinkFormat,
 	startSectionSession,
-	writeOnApply,
+	sectionValues,
+	listenForApply,
+	createXfnBlockWrites,
 } from './link-format';
 
 /**
@@ -260,7 +262,7 @@ function injectXFNControls() {
 		mountedRoots.set( xfnContainer, root );
 		root.render(
 			<XFNLinkSettings
-				initialValues={ parseRelAttribute( session.rel ).xfn }
+				initialValues={ sectionValues( session ) }
 				onChange={ ( nextValues ) => {
 					session.xfn = nextValues;
 					enableApply( linkControls );
@@ -300,77 +302,6 @@ function enableApply( linkControls ) {
 		applyButton.removeAttribute( 'disabled' );
 		applyButton.classList.add( 'xfn-apply-ready' );
 	}
-}
-
-/**
- * React roots already carrying the Apply listener.
- */
-const listeningRoots = new WeakSet();
-
-/**
- * Listen for Apply on the React root that renders the link popover.
- *
- * The bubble listener is added after React's own on the same node, so it
- * runs after Core has handled the click or Enter, even when Core stops
- * the event from bubbling further. One listener per root, so reopening the
- * popover or its Advanced section never adds a second write.
- *
- * @param {Element} linkControls The link control.
- */
-function listenForApply( linkControls ) {
-	let root = linkControls;
-	while (
-		root.parentElement &&
-		! Object.keys( root ).some( ( key ) =>
-			key.startsWith( '_reactListening' )
-		)
-	) {
-		root = root.parentElement;
-	}
-	if ( listeningRoots.has( root ) ) {
-		return;
-	}
-	listeningRoots.add( root );
-
-	// Note the link control in the capture phase, while the DOM is intact:
-	// by the bubble phase Core may have left edit mode and removed Apply.
-	const controls = new WeakMap();
-	const isSubmit = ( event ) => {
-		const { target } = event;
-		if ( event.type === 'click' ) {
-			return Boolean(
-				target.closest?.( '.block-editor-link-control__search-submit' )
-			);
-		}
-		return (
-			event.key === 'Enter' &&
-			Boolean(
-				target.matches?.(
-					'input:not([type="checkbox"]):not([type="radio"]), textarea'
-				)
-			) &&
-			! target.closest( '.xfn-collapsible-section' )
-		);
-	};
-	[ 'click', 'keydown' ].forEach( ( type ) => {
-		root.addEventListener(
-			type,
-			( event ) => {
-				if ( isSubmit( event ) ) {
-					controls.set(
-						event,
-						event.target.closest( '.block-editor-link-control' )
-					);
-				}
-			},
-			true
-		);
-		root.addEventListener( type, ( event ) => {
-			if ( controls.has( event ) ) {
-				writeOnApply( controls.get( event ) );
-			}
-		} );
-	} );
 }
 
 /**
@@ -530,8 +461,14 @@ addFilter(
 	}
 );
 
-// Write XFN rel inside Core's own inline link changes.
+// Write XFN rel inside Core's own link changes: inline links through the
+// link format, block-level links through the block's attribute update.
 wrapCoreLinkFormat();
+addFilter(
+	'editor.BlockEdit',
+	'xfn-link-extension/xfn-block-writes',
+	createXfnBlockWrites( isBlockLevelLink )
+);
 
 // Start monitoring for inline links
 if ( typeof document !== 'undefined' ) {
