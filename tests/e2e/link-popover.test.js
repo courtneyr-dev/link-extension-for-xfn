@@ -321,3 +321,54 @@ test( 'navigation link: the popover has the same groups and state', async () => 
 		'Escape closes the popover.'
 	);
 } );
+
+test( 'forced colors: a checked option keeps a visible tick', async () => {
+	const context = await browser.newContext( {
+		storageState: await page.context().storageState(),
+		viewport: page.viewportSize(),
+		forcedColors: 'active',
+	} );
+	const forced = await context.newPage();
+	try {
+		await openEditor( forced );
+		await insertBlocks(
+			forced,
+			'<!-- wp:paragraph --><p>Hello <a href="https://lin.example/" rel="met">Lin</a> there</p><!-- /wp:paragraph -->'
+		);
+		await openInlineLink( forced, 'Lin' );
+		const section = await openXfnSection( forced );
+		const met = section.getByRole( 'checkbox', { name: 'Met' } );
+		assert.equal( await met.isChecked(), true );
+		// The tick is an SVG over the box; compare its color with the box.
+		const ratio = await met.evaluate( ( input ) => {
+			const tick = input.parentElement.querySelector( 'svg' );
+			if ( ! tick ) {
+				return 0;
+			}
+			const rgb = ( css ) =>
+				css
+					.match( /[\d.]+/g )
+					.slice( 0, 3 )
+					.map( Number );
+			const lum = ( c ) => {
+				const [ r, g, b ] = c.map( ( v ) => {
+					const x = v / 255;
+					return x <= 0.04045
+						? x / 12.92
+						: ( ( x + 0.055 ) / 1.055 ) ** 2.4;
+				} );
+				return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+			};
+			const fg = lum( rgb( window.getComputedStyle( tick ).color ) );
+			const bg = lum(
+				rgb( window.getComputedStyle( input ).backgroundColor )
+			);
+			return (
+				( Math.max( fg, bg ) + 0.05 ) / ( Math.min( fg, bg ) + 0.05 )
+			);
+		} );
+		assert.ok( ratio >= 3, `Tick contrast in forced colors is ${ ratio }` );
+	} finally {
+		await context.close();
+	}
+} );

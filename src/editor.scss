@@ -196,6 +196,18 @@
   margin-bottom: 0;
 }
 
+/*
+ * Core draws the checkbox tick in white, which forced colors leave on a
+ * Canvas-colored box, so a checked option looks unchecked. Draw the tick
+ * in the system text color instead.
+ */
+@media (forced-colors: active) {
+  .xfn-link-settings__options svg.components-checkbox-control__checked {
+    color: CanvasText;
+    forced-color-adjust: none;
+  }
+}
+
 .xfn-collapsible-section .xfn-summary {
   margin-top: 12px;
 

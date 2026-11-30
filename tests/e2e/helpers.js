@@ -6,6 +6,8 @@
  *   XFN_E2E_URL=http://127.0.0.1:8888 XFN_E2E_USER=admin \
  *   XFN_E2E_PASS=password npm run test:e2e
  *
+ * XFN_E2E_WIDTH sets the viewport width (default 1280).
+ *
  * They fail, never skip, when the site can't be reached or the editor
  * doesn't load.
  */
@@ -27,7 +29,10 @@ export async function logIn( contextOptions = {} ) {
 	);
 	const browser = await chromium.launch();
 	const context = await browser.newContext( {
-		viewport: { width: 1280, height: 1000 },
+		viewport: {
+			width: Number( process.env.XFN_E2E_WIDTH ) || 1280,
+			height: 1000,
+		},
 		...contextOptions,
 	} );
 	const page = await context.newPage();
