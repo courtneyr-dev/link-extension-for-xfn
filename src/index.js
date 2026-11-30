@@ -461,37 +461,36 @@ function injectXFNControls() {
 					xfnLog( 'Current XFN values:', currentXFNValues );
 					xfnLog( 'Current link value:', currentLinkValue );
 
-					// Store XFN values globally so they can be applied after the link is created
+					// Capture what to write and where now: the delayed attempts below
+					// can run after the user has selected another block or opened
+					// another link.
 					if ( currentXFNValues.length > 0 ) {
-						const newRel = combineRelValues(
-							currentXFNValues,
-							currentOtherValues
+						const pending = {
+							rel: combineRelValues(
+								currentXFNValues,
+								currentOtherValues
+							),
+							url: currentLinkValue?.url,
+							clientId: wp.data
+								.select( 'core/block-editor' )
+								.getSelectedBlockClientId(),
+							linkValue: window.currentLinkValue,
+							linkOnChange: window.currentLinkOnChange,
+							done: false,
+						};
+
+						xfnLog(
+							'Storing XFN rel for post-link-creation:',
+							pending
 						);
 
-						xfnLog( 'Storing XFN rel for post-link-creation:', newRel );
-
-						// Store globally
-						window.pendingXFNRel = newRel;
-						window.pendingXFNUrl = currentLinkValue?.url;
-
-						// Try multiple times with increasing delays to catch the link after creation
-						xfnLog( 'Scheduling XFN application attempts...' );
-						setTimeout( () => {
-							xfnLog( 'Attempt 1 (100ms)...' );
-							applyXFNToCreatedLink();
-						}, 100 );
-						setTimeout( () => {
-							xfnLog( 'Attempt 2 (300ms)...' );
-							applyXFNToCreatedLink();
-						}, 300 );
-						setTimeout( () => {
-							xfnLog( 'Attempt 3 (500ms)...' );
-							applyXFNToCreatedLink();
-						}, 500 );
-						setTimeout( () => {
-							xfnLog( 'Attempt 4 (1000ms)...' );
-							applyXFNToCreatedLink();
-						}, 1000 );
+						// Try several times to catch the link once core has written it.
+						[ 100, 300, 500, 1000 ].forEach( ( delay ) =>
+							setTimeout(
+								() => applyXFNToCreatedLink( pending ),
+								delay
+							)
+						);
 					} else {
 						xfnLog( 'No XFN values selected, skipping' );
 					}
@@ -558,13 +557,6 @@ function updateRelAttribute( linkControlRoot, relInput ) {
 		relInput.dispatchEvent( changeEvent );
 	}
 
-	// Also store globally as a backup
-	window.pendingXFNRel = newRel;
-	window.pendingXFNUrl = currentLinkValue?.url;
-
-	xfnLog( 'Stored pending XFN rel:', window.pendingXFNRel );
-	xfnLog( 'Stored pending XFN url:', window.pendingXFNUrl );
-
 	// Don't call onChange during selection - only store values
 	// Calling onChange triggers WordPress to close the Advanced panel
 	// We'll apply the values when user clicks Apply button instead
@@ -587,22 +579,32 @@ function updateRelAttribute( linkControlRoot, relInput ) {
 }
 
 /**
- * Apply XFN rel attribute to a newly created link using WordPress APIs
+ * Write the XFN rel captured at Apply to the link in the block that was
+ * selected then, whichever block is selected now.
+ *
+ * @param {Object}                  pending              Captured at Apply.
+ * @param {string}                  pending.rel          rel value to write.
+ * @param {string}                  pending.url          URL of the link to write it to.
+ * @param {string|null}             pending.clientId     Block that held the link.
+ * @param {Object}                  pending.linkValue    That popover's link value.
+ * @param {(value: Object) => void} pending.linkOnChange That popover's onChange.
+ * @param {boolean}                 pending.done         Set once an attempt succeeds.
+ * @return {boolean} Whether this attempt wrote the rel.
  */
-function applyXFNToCreatedLink() {
+function applyXFNToCreatedLink( pending ) {
 	xfnLog( '===== Applying XFN to created link =====' );
-	xfnLog( 'Pending XFN rel:', window.pendingXFNRel );
-	xfnLog( 'Pending XFN url:', window.pendingXFNUrl );
+	xfnLog( 'Pending XFN write:', pending );
 
-	if ( ! window.pendingXFNRel || ! window.pendingXFNUrl ) {
-		xfnLog( 'No pending XFN data to apply' );
+	if ( pending.done || ! pending.rel || ! pending.url ) {
 		return false;
 	}
 
-	// Find the selected block
-	const selectedBlock = wp.data.select( 'core/block-editor' ).getSelectedBlock();
+	const blockEditor = wp.data.select( 'core/block-editor' );
+	const selectedBlock = pending.clientId
+		? blockEditor.getBlock( pending.clientId )
+		: blockEditor.getSelectedBlock();
 	if ( ! selectedBlock ) {
-		xfnLog( 'No selected block found' );
+		xfnLog( 'The block that held the link is gone' );
 		return false;
 	}
 
@@ -626,7 +628,7 @@ function applyXFNToCreatedLink() {
 	if ( isBlockLevelLink ) {
 		xfnLog( 'This is a block-level link, updating rel attribute directly...' );
 
-		const { xfn: pendingXFN } = parseRelAttribute( window.pendingXFNRel );
+		const { xfn: pendingXFN } = parseRelAttribute( pending.rel );
 		const blockType = getBlockType( selectedBlock.name );
 		const update = setBlockXfn(
 			blockType,
@@ -643,22 +645,20 @@ function applyXFNToCreatedLink() {
 		xfnLog( '✓ Updated block rel:', update );
 
 		// Also try to update via onChange if available
-		if ( window.currentLinkOnChange && typeof window.currentLinkOnChange === 'function' ) {
+		if ( typeof pending.linkOnChange === 'function' ) {
 			try {
 				const updatedValue = {
-					...( window.currentLinkValue || {} ),
+					...( pending.linkValue || {} ),
 					rel: newRel || '',
 				};
-				window.currentLinkOnChange( updatedValue );
+				pending.linkOnChange( updatedValue );
 				xfnLog( '✓ Also called onChange with updated rel' );
 			} catch ( error ) {
 				xfnLog( 'WARN: Could not call onChange:', error );
 			}
 		}
 
-		// Clear pending XFN data
-		window.pendingXFNRel = null;
-		window.pendingXFNUrl = null;
+		pending.done = true;
 
 		xfnLog( '✓✓✓ Block-level link updated successfully! ✓✓✓' );
 		return true;
@@ -684,12 +684,12 @@ function applyXFNToCreatedLink() {
 	}
 
 	// Check if URL is in the content
-	const urlInContent = blockContent.includes( window.pendingXFNUrl );
+	const urlInContent = blockContent.includes( pending.url );
 	xfnLog( 'URL in content?', urlInContent );
 
 	if ( ! urlInContent ) {
 		xfnLog( 'WARN: Pending URL not found in block content' );
-		xfnLog( 'Looking for:', window.pendingXFNUrl );
+		xfnLog( 'Looking for:', pending.url );
 		xfnLog( 'In content:', blockContent );
 		return false;
 	}
@@ -700,7 +700,9 @@ function applyXFNToCreatedLink() {
 	// This ensures WordPress core link system properly handles the rel attribute
 	try {
 		// Parse existing rel and combine with XFN values
-		const { xfn: pendingXFN, other: pendingOther } = parseRelAttribute( window.pendingXFNRel );
+		const { xfn: pendingXFN, other: pendingOther } = parseRelAttribute(
+			pending.rel
+		);
 
 		// Try to find and update link using the block editor's internal methods
 		// This is more reliable than DOM manipulation
@@ -710,7 +712,7 @@ function applyXFNToCreatedLink() {
 
 		let linkUpdated = false;
 		links.forEach( ( link ) => {
-			if ( link.getAttribute( 'href' ) === window.pendingXFNUrl ) {
+			if ( link.getAttribute( 'href' ) === pending.url ) {
 				const existingRel = link.getAttribute( 'rel' ) || '';
 				const { other: existingOther } = parseRelAttribute( existingRel );
 				const newRel = combineRelValues( pendingXFN, existingOther.length ? existingOther : pendingOther );
@@ -733,9 +735,7 @@ function applyXFNToCreatedLink() {
 
 			xfnLog( '✓ Block content updated' );
 
-			// Clear pending data
-			window.pendingXFNRel = null;
-			window.pendingXFNUrl = null;
+			pending.done = true;
 
 			// Force a re-render to ensure the change persists
 			setTimeout( () => {
