@@ -170,13 +170,14 @@ export async function openXfnSection( page ) {
  * Contrast between the focused element's focus indicator and the first
  * opaque background behind it. Colors go through a canvas, so any CSS
  * color syntax (hex, rgb, oklch, color()) resolves to sRGB, and
- * translucent layers are composited over what they sit on.
+ * translucent layers are composited over what they sit on. Running
+ * transitions on the element finish first.
  *
  * @param {Object} p Playwright page.
  * @return {Promise<{ratio: number, indicator: string, background: string}>} Measurement.
  */
 export function focusIndicatorContrast( p ) {
-	return p.evaluate( () => {
+	return p.evaluate( async () => {
 		const ctx = new window.OffscreenCanvas( 1, 1 ).getContext( '2d' );
 		const toRgba = ( css ) => {
 			ctx.clearRect( 0, 0, 1, 1 );
@@ -188,6 +189,12 @@ export function focusIndicatorContrast( p ) {
 		};
 		// eslint-disable-next-line @wordpress/no-global-active-element -- Runs in the page; the focused element is the subject.
 		const el = document.activeElement;
+		// Core animates the ring in; read it once the transition is done.
+		await Promise.all(
+			el
+				.getAnimations( { subtree: true } )
+				.map( ( animation ) => animation.finished.catch( () => {} ) )
+		);
 		const style = window.getComputedStyle( el );
 		// The indicator is a visible outline, or else the box-shadow ring.
 		// Core components set a transparent outline (it shows only in forced
