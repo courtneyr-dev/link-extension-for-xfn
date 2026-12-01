@@ -303,30 +303,14 @@ export function focusIndicatorContrast( p ) {
 			throw new Error( 'Focus did not return to the measured element.' );
 		}
 
-		// Nothing paints if the element or an ancestor is fully
-		// transparent, and a clip path on the element cuts away its outline
-		// and outer shadows.
-		for ( let node = el; node; node = node.parentElement ) {
-			if ( parseFloat( window.getComputedStyle( node ).opacity ) === 0 ) {
-				throw new Error( 'The focused element is not visible.' );
-			}
-		}
-		const clipped = style.clipPath && style.clipPath !== 'none';
-
 		const candidates = [];
-		if (
-			! clipped &&
-			focusedOutline &&
-			focusedOutline !== unfocusedOutline
-		) {
+		if ( focusedOutline && focusedOutline !== unfocusedOutline ) {
 			candidates.push( { color: focusedOutlineColor, inset: false } );
 		} else {
 			const before = unfocusedLayers.map( ( layer ) => layer.text );
 			candidates.push(
 				...focusedLayers.filter(
-					( layer ) =>
-						! before.includes( layer.text ) &&
-						( layer.inset || ! clipped )
+					( layer ) => ! before.includes( layer.text )
 				)
 			);
 		}

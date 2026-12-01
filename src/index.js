@@ -15,6 +15,7 @@ import {
 	InspectorControls,
 } from '@wordpress/block-editor';
 import { createHigherOrderComponent } from '@wordpress/compose';
+import { createRoot } from '@wordpress/element';
 // Loads after Core registers its link format, so it can be wrapped.
 import '@wordpress/format-library';
 import { getBlockType } from '@wordpress/blocks';
@@ -31,12 +32,13 @@ import {
 	nextXfnValues,
 } from './rel';
 import { XFN_RELATIONSHIPS } from './relationships';
+import XFNLinkSettings from './link-settings';
 import {
 	wrapCoreLinkFormat,
-	wrapBlockUpdates,
-	createBlockOwners,
-	mountSections,
-	unmountDetachedRoots,
+	startSectionSession,
+	sectionValues,
+	listenForApply,
+	createXfnBlockWrites,
 } from './link-format';
 
 /**
@@ -213,15 +215,61 @@ const XFNInspectorControls = ( { attributes, setAttributes, name } ) => {
 };
 
 /**
- * Mount XFN sections in the open link controls' Advanced settings.
+ * Inject the XFN section into the open link popover's Advanced settings.
  *
- * Core has no slot for extra controls in the link popover, so each section
- * mounts as its own React root inside its control's settings panel, and
- * only in a control whose owner the plugin can prove.
+ * Core has no slot for extra controls in the link popover, so the section
+ * mounts as its own React root inside the settings panel.
  */
 function injectXFNControls() {
 	// Wait for the popover's settings to render.
-	setTimeout( () => mountSections( document ), 100 );
+	setTimeout( () => {
+		const linkControls = document.querySelector(
+			'.block-editor-link-control'
+		);
+		const advancedToggle = linkControls?.querySelector(
+			'.block-editor-link-control__tools .components-button'
+		);
+		if ( advancedToggle?.getAttribute( 'aria-expanded' ) !== 'true' ) {
+			return;
+		}
+		const settingsPanel = linkControls.querySelector(
+			'.block-editor-link-control__settings'
+		);
+		if (
+			! settingsPanel ||
+			settingsPanel.querySelector( '.xfn-collapsible-section' )
+		) {
+			return;
+		}
+
+		const selectedBlock = wp.data
+			.select( 'core/block-editor' )
+			.getSelectedBlock();
+		const session = startSectionSession(
+			linkControls,
+			Boolean( selectedBlock && isBlockLevelLink( selectedBlock ) )
+		);
+		if ( ! session ) {
+			return;
+		}
+		listenForApply( linkControls );
+
+		const xfnContainer = document.createElement( 'div' );
+		xfnContainer.className = 'xfn-collapsible-section';
+		settingsPanel.appendChild( xfnContainer );
+
+		const root = createRoot( xfnContainer );
+		mountedRoots.set( xfnContainer, root );
+		root.render(
+			<XFNLinkSettings
+				initialValues={ sectionValues( session ) }
+				onChange={ ( nextValues ) => {
+					session.xfn = nextValues;
+					enableApply( linkControls );
+				} }
+			/>
+		);
+	}, 100 );
 }
 
 /**
@@ -237,6 +285,40 @@ function isBlockLevelLink( block ) {
 		attributes.hasOwnProperty( 'eventUrl' ) ||
 		Boolean( attributes.url || attributes.href || attributes.eventUrl )
 	);
+}
+
+/**
+ * Let Apply be clicked when only XFN changed. Core keeps it aria-disabled
+ * until one of its own fields changes.
+ *
+ * @param {Element} linkControls The link control.
+ */
+function enableApply( linkControls ) {
+	const applyButton = linkControls.querySelector(
+		'.block-editor-link-control__search-submit'
+	);
+	if ( applyButton ) {
+		applyButton.removeAttribute( 'aria-disabled' );
+		applyButton.removeAttribute( 'disabled' );
+		applyButton.classList.add( 'xfn-apply-ready' );
+	}
+}
+
+/**
+ * React roots mounted into link popovers, keyed by their container.
+ */
+const mountedRoots = new Map();
+
+/**
+ * Unmount the roots whose popover has closed and taken the container with it.
+ */
+function unmountDetachedRoots() {
+	mountedRoots.forEach( ( root, container ) => {
+		if ( ! container.isConnected ) {
+			root.unmount();
+			mountedRoots.delete( container );
+		}
+	} );
 }
 
 /**
@@ -380,14 +462,12 @@ addFilter(
 );
 
 // Write XFN rel inside Core's own link changes: inline links through the
-// link format, block-level links through the block editor's attribute
-// updates. Mark which block or rich text owns each link control.
+// link format, block-level links through the block's attribute update.
 wrapCoreLinkFormat();
-wrapBlockUpdates( wp.data.dispatch( 'core/block-editor' ) );
 addFilter(
 	'editor.BlockEdit',
-	'xfn-link-extension/xfn-block-owners',
-	createBlockOwners( isBlockLevelLink )
+	'xfn-link-extension/xfn-block-writes',
+	createXfnBlockWrites( isBlockLevelLink )
 );
 
 // Start monitoring for inline links

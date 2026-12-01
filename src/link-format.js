@@ -1,28 +1,21 @@
 /**
- * Write XFN rel on links only inside the change Core accepts, on the link
- * the open control edits.
+ * Write XFN rel on links only inside the change Core applies.
  *
- * Ownership: an XFN section is mounted only in a link control whose owner
- * the plugin can prove. Core's link format edit is wrapped in an
- * InlineOwner, and every block edit in a BlockOwner. The section walks the
- * control's React ancestors to the nearest one. A control with no owner
- * (some other LinkControl) gets no section, and nothing is written for it.
+ * Inline links: Core's link format edit is wrapped, so the rich-text change
+ * Core makes when it accepts the popover carries the rel, on the link format
+ * object it creates. If that change merges the link into a neighbor (rich
+ * text joins adjacent links with equal attributes), no XFN is written and a
+ * notice says so.
  *
- * Inline links: the rich-text change Core applies carries the rel, set on
- * the edited anchor's characters only. If the edit made that link swallow
- * another anchor's characters (rich text merges equal adjacent links),
- * no XFN is written and a notice says so.
+ * Block-level links: each block's setAttributes is wrapped. While the author
+ * is acting in that block's popover, the attribute update Core makes for
+ * that block carries the rel, so a link edit is one update and one undo step.
  *
- * Block-level links: the block editor's updateBlockAttributes action is
- * wrapped. While the author acts in a block's link control, every update
- * Core makes for that block ID carries the rel, whether it comes through
- * setAttributes or directly (Navigation's "Unsync and edit"). One Apply is
- * one undo step.
- *
- * When Core applies nothing, the plugin writes the XFN change alone only if
- * Core's own fields have no pending change (Core's Apply is disabled) and
- * the author pressed Apply or Enter inside the XFN section. Otherwise
- * nothing is written and a notice says so.
+ * When Core applies nothing (only XFN changed, and Core's Apply is a no-op
+ * then), the plugin writes the XFN change alone, but only for the link the
+ * section opened on and only when the URL field still holds that link's URL.
+ * Anything else (Core rejected the URL, or the link's block is gone) writes
+ * nothing and shows a notice.
  */
 
 /**
@@ -36,7 +29,7 @@ import {
 } from '@wordpress/rich-text';
 import { select, dispatch } from '@wordpress/data';
 import { getBlockType } from '@wordpress/blocks';
-import { createRoot, useRef } from '@wordpress/element';
+import { useRef, useCallback } from '@wordpress/element';
 import { createHigherOrderComponent } from '@wordpress/compose';
 
 /**
@@ -45,77 +38,33 @@ import { createHigherOrderComponent } from '@wordpress/compose';
 import {
 	parseRelAttribute,
 	mergeRel,
-	anchorAt,
-	replaceLinkInRange,
-	applyXfnChange,
+	linkFormatsAddedBy,
+	linkEditMerged,
+	linkRuns,
 	withRel,
+	replaceFormat,
 	setBlockXfn,
 	getBlockRel,
 } from './rel';
-import { XFN_RELATIONSHIPS } from './relationships';
-import XFNLinkSettings from './link-settings';
 
 /**
  * Link format attribute that holds rel, read from Core's registration.
  */
 let relKey = 'rel';
 
+/**
+ * The session of the inline link edit that rendered last. Format edits
+ * render only for the selected rich text, so this is the one whose link
+ * popover can be open.
+ */
+let latestInlineSession = null;
+
+/**
+ * The session the open XFN section writes its choices to.
+ */
+let sectionSession = null;
+
 const NOTICE_ID = 'link-extension-for-xfn/not-saved';
-
-/**
- * Sessions by the link control their section is mounted in.
- */
-const sessions = new WeakMap();
-
-/**
- * Sessions whose control the author is acting in right now.
- */
-const armed = new Set();
-
-/**
- * Marks the owner of an inline link control in the React tree.
- *
- * @param {Object} props          Props.
- * @param {Object} props.children Children.
- * @return {Object} The children.
- */
-export function InlineOwner( { children } ) {
-	return children;
-}
-
-/**
- * Marks the owner of a block's link controls in the React tree.
- *
- * @param {Object} props          Props.
- * @param {Object} props.children Children.
- * @return {Object} The children.
- */
-export function BlockOwner( { children } ) {
-	return children;
-}
-
-/**
- * The owner of a link control: the nearest InlineOwner or BlockOwner among
- * its React ancestors (portals included).
- *
- * @param {Element} control Link control element.
- * @return {Object|null} The owner, or null when it can't be proven.
- */
-export function ownerOfControl( control ) {
-	const key = Object.keys( control ).find( ( name ) =>
-		name.startsWith( '__reactFiber$' )
-	);
-	for ( let fiber = key && control[ key ]; fiber; fiber = fiber.return ) {
-		if ( fiber.type === InlineOwner ) {
-			return fiber.memoizedProps.owner;
-		}
-		if ( fiber.type === BlockOwner ) {
-			const owner = fiber.memoizedProps.owner;
-			return owner.enabled ? owner : null;
-		}
-	}
-	return null;
-}
 
 /**
  * Tell the author the XFN choice wasn't saved.
@@ -129,102 +78,11 @@ function notifyNotSaved( message ) {
 	} );
 }
 
-const notApplied = () =>
-	notifyNotSaved(
-		__(
-			'XFN relationships were not saved because the link change was not applied. Check the link and choose Apply again.',
-			'link-extension-for-xfn'
-		)
-	);
-
 /**
- * The XFN tokens to write: the author's change applied to the link's
- * tokens now, or the link's tokens unchanged when the author chose nothing.
- *
- * @param {Object} session    Session.
- * @param {string} currentRel The link's rel now.
- * @return {string[]} XFN tokens.
+ * @param {Object|null} session Session.
+ * @return {boolean} Whether the author chose relationships in this session.
  */
-function xfnToWrite( session, currentRel ) {
-	const current = parseRelAttribute( currentRel ).xfn;
-	return session.xfn === null
-		? current
-		: applyXfnChange(
-				session.base,
-				session.xfn,
-				current,
-				XFN_RELATIONSHIPS
-			);
-}
-
-/**
- * The anchor being edited in a rich-text value: the one around the caret,
- * or the selection when a new link is being added.
- *
- * @param {Object}      value        Rich-text value.
- * @param {Object|null} activeFormat Active link format.
- * @return {{start: number, end: number}} Range.
- */
-function editedRange( value, activeFormat ) {
-	if ( activeFormat ) {
-		const index = value.formats?.[ value.start ]?.includes( activeFormat )
-			? value.start
-			: value.start - 1;
-		const anchor = anchorAt( value, index );
-		if ( anchor ) {
-			return { start: anchor.start, end: anchor.end };
-		}
-	}
-	return { start: value.start, end: value.end };
-}
-
-/**
- * Carry XFN in a rich-text change Core made to a link.
- *
- * The rel is set on the edited anchor's characters only. If the edit made
- * the link take over another anchor's characters, the change is passed on
- * as Core made it and `joined` reports that XFN was dropped.
- *
- * @param {Object}      owner        Inline owner (session).
- * @param {Object}      oldValue     Rich-text value before Core's change.
- * @param {Object}      newValue     Rich-text value Core produced.
- * @param {Object|null} activeFormat Link format that was being edited.
- * @return {{value: Object, joined: boolean}} Value to commit, and whether
- *                                           the XFN choice was dropped.
- */
-export function withXfnInLinkChange( owner, oldValue, newValue, activeFormat ) {
-	const range = editedRange( oldValue, activeFormat );
-	const delta =
-		( newValue.text?.length ?? 0 ) - ( oldValue.text?.length ?? 0 );
-	const after = anchorAt( newValue, range.start );
-	if ( ! after ) {
-		// The link was removed.
-		return { value: newValue, joined: false };
-	}
-	if ( after.start < range.start || after.end > range.end + delta ) {
-		return {
-			value: newValue,
-			joined:
-				owner.xfn !== null ||
-				parseRelAttribute( owner.rel ).xfn.length > 0,
-		};
-	}
-	const previousRel = activeFormat?.attributes?.[ relKey ] ?? '';
-	const rel = mergeRel(
-		previousRel,
-		after.format.attributes?.[ relKey ] ?? '',
-		xfnToWrite( owner, previousRel )
-	);
-	return {
-		value: replaceLinkInRange(
-			newValue,
-			after.start,
-			after.end,
-			withRel( after.format, rel, relKey )
-		),
-		joined: false,
-	};
-}
+const hasXfnChoice = ( session ) => Boolean( session && session.xfn !== null );
 
 /**
  * Wrap Core's link format edit so its rich-text changes carry XFN rel.
@@ -234,54 +92,91 @@ export function withXfnInLinkChange( owner, oldValue, newValue, activeFormat ) {
  */
 function withXfnRel( CoreEdit ) {
 	return function XfnLinkEdit( props ) {
-		const ownerRef = useRef( null );
-		if ( ! ownerRef.current ) {
-			ownerRef.current = { kind: 'inline', key: undefined };
+		const sessionRef = useRef( null );
+		if ( ! sessionRef.current ) {
+			sessionRef.current = { kind: 'inline', key: undefined };
 		}
-		const owner = ownerRef.current;
+		const session = sessionRef.current;
 		const activeFormat = props.isActive
 			? ( getActiveFormat( props.value, 'core/link' ) ?? null )
 			: null;
 
 		// A different anchor, or this one after a write: start over from
 		// its rel as it is now.
-		if ( owner.key !== activeFormat ) {
-			owner.key = activeFormat;
-			owner.rel = activeFormat?.attributes?.[ relKey ] ?? '';
-			owner.base = parseRelAttribute( owner.rel ).xfn;
-			owner.xfn = null;
-			owner.applied = false;
+		if ( session.key !== activeFormat ) {
+			session.key = activeFormat;
+			session.rel = activeFormat?.attributes?.[ relKey ] ?? '';
+			session.url = activeFormat?.attributes?.url ?? '';
+			session.xfn = null;
+			session.applied = false;
 		}
-		owner.activeFormat = activeFormat;
-		owner.value = props.value;
-		owner.onChange = props.onChange;
+		session.activeFormat = activeFormat;
+		session.value = props.value;
+		session.onChange = props.onChange;
+		session.clientId =
+			select( 'core/block-editor' ).getSelectedBlockClientId();
+		latestInlineSession = session;
 
 		const onChange = ( newValue ) => {
-			if ( owner.armed ) {
-				owner.applied = true;
+			// Core applied a change during the author's action in the
+			// popover: whatever happens to XFN below, the Apply that caused
+			// it needs no write of its own.
+			if ( session.armed ) {
+				session.applied = true;
 			}
-			const result = withXfnInLinkChange(
-				owner,
-				props.value,
-				newValue,
-				activeFormat
-			);
-			if ( result.joined ) {
-				notifyNotSaved(
-					__(
-						'XFN relationships were not saved: this link now joins an adjacent link with the same address.',
-						'link-extension-for-xfn'
+
+			const editedStart = activeFormat
+				? ( linkRuns( props.value ).find(
+						( run ) =>
+							run.format === activeFormat &&
+							run.start <= props.value.start &&
+							props.value.start <= run.end
+					)?.start ?? props.value.start )
+				: props.value.start;
+			if (
+				linkEditMerged(
+					props.value,
+					newValue,
+					Boolean( activeFormat ),
+					editedStart
+				)
+			) {
+				if (
+					hasXfnChoice( session ) ||
+					parseRelAttribute( session.rel ).xfn.length
+				) {
+					notifyNotSaved(
+						__(
+							'XFN relationships were not saved: this link now joins the next link with the same address.',
+							'link-extension-for-xfn'
+						)
+					);
+				}
+				props.onChange( newValue );
+				return;
+			}
+
+			let next = newValue;
+			const xfn = session.xfn ?? parseRelAttribute( session.rel ).xfn;
+			linkFormatsAddedBy( props.value, newValue ).forEach( ( format ) => {
+				next = replaceFormat(
+					next,
+					format,
+					withRel(
+						format,
+						mergeRel(
+							session.rel,
+							format.attributes?.[ relKey ] ?? '',
+							xfn
+						),
+						relKey
 					)
 				);
-			}
-			props.onChange( result.value );
+			} );
+			props.onChange( next );
 		};
 
-		return (
-			<InlineOwner owner={ owner }>
-				<CoreEdit { ...props } onChange={ onChange } />
-			</InlineOwner>
-		);
+		return <CoreEdit { ...props } onChange={ onChange } />;
 	};
 }
 
@@ -307,51 +202,96 @@ export function wrapCoreLinkFormat() {
 }
 
 /**
- * Block edit wrapper that marks the owner of the block's link controls.
- * Always rendered, so the tree doesn't change shape when a block becomes a
- * link; `enabled` says whether the block is a link as a whole.
+ * Start (or resume) the session for an XFN section mounted in a link
+ * control. Remounting the section in the same control keeps the choice.
  *
- * @param {(props: Object) => boolean} isBlockLevelLink Which blocks are
- *                                                      links as a whole.
- * @return {(BlockEdit: Object) => Object} Higher-order component for editor.BlockEdit.
+ * @param {Element} control          The link control the section is in.
+ * @param {boolean} isBlockLevelLink Whether the selected block is a link
+ *                                   as a whole.
+ * @return {Object|null} The session, or null when there's no link to edit.
  */
-export const createBlockOwners = ( isBlockLevelLink ) =>
-	createHigherOrderComponent(
-		( BlockEdit ) => ( props ) => {
-			const ownerRef = useRef( null );
-			if ( ! ownerRef.current ) {
-				ownerRef.current = { kind: 'block' };
-			}
-			const owner = ownerRef.current;
-			owner.clientId = props.clientId;
-			owner.name = props.name;
-			owner.enabled = isBlockLevelLink( props );
-			return (
-				<BlockOwner owner={ owner }>
-					<BlockEdit { ...props } />
-				</BlockOwner>
-			);
-		},
-		'withXfnBlockOwner'
-	);
+export function startSectionSession( control, isBlockLevelLink ) {
+	const blockEditor = select( 'core/block-editor' );
+	const clientId = blockEditor.getSelectedBlockClientId();
+	const inline = latestInlineSession;
+
+	let session = null;
+	if (
+		inline &&
+		inline.clientId === clientId &&
+		( inline.activeFormat || ! isBlockLevelLink )
+	) {
+		session = inline;
+	} else if ( clientId && isBlockLevelLink ) {
+		session =
+			sectionSession?.kind === 'block' &&
+			sectionSession.clientId === clientId &&
+			sectionSession.control === control
+				? sectionSession
+				: null;
+		if ( ! session ) {
+			const block = blockEditor.getBlock( clientId );
+			session = {
+				kind: 'block',
+				clientId,
+				rel: getBlockRel(
+					getBlockType( block.name ),
+					block.attributes
+				),
+				url: block.attributes.url ?? '',
+				xfn: null,
+			};
+		}
+	}
+	if ( session && session.control !== control ) {
+		session.xfn = null;
+		session.control = control;
+	}
+	if ( session ) {
+		session.applied = false;
+		session.armed = false;
+	}
+	sectionSession = session;
+	return session;
+}
 
 /**
- * Add the session's XFN to an attribute update for its block.
+ * The XFN tokens the section shows when it mounts.
  *
- * @param {Object} session Block session.
- * @param {Object} update  Attributes Core is writing.
- * @return {Object} Attributes to write.
+ * @param {Object} session Section session.
+ * @return {string[]} Tokens.
  */
-function withXfnInUpdate( session, update ) {
-	const attributes =
-		select( 'core/block-editor' ).getBlockAttributes( session.clientId ) ??
-		{};
-	if ( session.xfn === null && ! ( 'rel' in update ) ) {
+export function sectionValues( session ) {
+	return session.xfn ?? parseRelAttribute( session.rel ).xfn;
+}
+
+/**
+ * Add XFN to the attribute update Core makes for a block-level link, when
+ * the author is acting in that block's popover.
+ *
+ * @param {string} clientId   Block the update is for.
+ * @param {string} name       Block name.
+ * @param {Object} attributes The block's attributes now.
+ * @param {Object} update     The update Core is making.
+ * @return {Object} The update to make.
+ */
+function withXfnInUpdate( clientId, name, attributes, update ) {
+	const session = sectionSession;
+	if (
+		! session ||
+		session.kind !== 'block' ||
+		! session.armed ||
+		session.clientId !== clientId
+	) {
 		return update;
 	}
-	const blockType = getBlockType( session.name );
+	session.applied = true;
+	if ( ! hasXfnChoice( session ) && ! ( 'rel' in update ) ) {
+		return update;
+	}
+	const blockType = getBlockType( name );
 	const previousRel = getBlockRel( blockType, attributes );
-	const xfn = xfnToWrite( session, previousRel );
+	const xfn = session.xfn ?? parseRelAttribute( previousRel ).xfn;
 	const next = { ...attributes, ...update };
 	if ( 'rel' in update ) {
 		next.rel = mergeRel( previousRel, update.rel ?? '', xfn );
@@ -360,130 +300,100 @@ function withXfnInUpdate( session, update ) {
 }
 
 /**
- * Wrap the block editor's updateBlockAttributes action so an update Core
- * makes for the block whose link control the author is acting in carries
- * XFN. Every other call passes through unchanged.
+ * Block edit wrapper whose setAttributes carries XFN for the block whose
+ * popover the author is acting in. Other blocks get their props unchanged.
  *
- * @param {Object} actions The block editor store's actions object.
+ * @param {(block: Object) => boolean} isBlockLevelLink Which blocks are
+ *                                                      links as a whole.
+ * @return {(BlockEdit: Object) => Object} Higher-order component for editor.BlockEdit.
  */
-export function wrapBlockUpdates( actions ) {
-	const original = actions.updateBlockAttributes;
-	if ( typeof original !== 'function' || original.xfnWrapped ) {
-		return;
-	}
-	const wrapped = ( clientIds, update, uniqueByBlock, ...rest ) => {
-		const id =
-			Array.isArray( clientIds ) && clientIds.length === 1
-				? clientIds[ 0 ]
-				: clientIds;
-		const session =
-			typeof id === 'string' && ! uniqueByBlock && update
-				? [ ...armed ].find(
-						( item ) =>
-							item.kind === 'block' && item.clientId === id
-					)
-				: null;
-		if ( ! session || typeof update !== 'object' ) {
-			return original( clientIds, update, uniqueByBlock, ...rest );
-		}
-		session.applied = true;
-		return original(
-			clientIds,
-			withXfnInUpdate( session, update ),
-			uniqueByBlock,
-			...rest
-		);
-	};
-	wrapped.xfnWrapped = true;
-	wrapped.original = original;
-	actions.updateBlockAttributes = wrapped;
-}
+export const createXfnBlockWrites = ( isBlockLevelLink ) =>
+	createHigherOrderComponent(
+		( BlockEdit ) => ( props ) => {
+			const latest = useRef( props );
+			latest.current = props;
+			const setAttributes = useCallback( ( update ) => {
+				const { clientId, name, attributes } = latest.current;
+				latest.current.setAttributes(
+					update && typeof update === 'object'
+						? withXfnInUpdate( clientId, name, attributes, update )
+						: update
+				);
+			}, [] );
+			if ( ! isBlockLevelLink( props ) ) {
+				return <BlockEdit { ...props } />;
+			}
+			return <BlockEdit { ...props } setAttributes={ setAttributes } />;
+		},
+		'withXfnBlockWrites'
+	);
 
 /**
- * Write the XFN change alone, when Core applied nothing and allowed it.
+ * Write the XFN choice alone when Core applied nothing.
  *
- * @param {Object} session Session.
+ * @param {{control: Element, url: string}} event What the capture phase saw.
  */
-function writeXfnOnly( session ) {
+function writeIfCoreAppliedNothing( { control, url } ) {
+	const session = sectionSession;
+	if ( ! session || control !== session.control ) {
+		return;
+	}
+	const applied = session.applied;
+	session.applied = false;
+	if ( applied || ! hasXfnChoice( session ) ) {
+		return;
+	}
+
+	const notSaved = () =>
+		notifyNotSaved(
+			__(
+				'XFN relationships were not saved because the link change was not applied. Check the link and apply again.',
+				'link-extension-for-xfn'
+			)
+		);
+
+	// Core applied nothing. If the URL field no longer holds the link's
+	// URL, Core rejected the edit (or never ran it): write nothing.
+	if ( ( url ?? '' ).trim() !== ( session.url ?? '' ).trim() ) {
+		notSaved();
+		return;
+	}
+
 	if ( session.kind === 'block' ) {
-		const attributes = select( 'core/block-editor' ).getBlockAttributes(
+		const block = select( 'core/block-editor' ).getBlock(
 			session.clientId
 		);
-		if ( ! attributes ) {
-			notApplied();
+		if ( ! block ) {
+			notSaved();
 			return;
 		}
-		const blockType = getBlockType( session.name );
-		const xfn = xfnToWrite( session, getBlockRel( blockType, attributes ) );
 		dispatch( 'core/block-editor' ).updateBlockAttributes(
 			session.clientId,
-			setBlockXfn( blockType, attributes, xfn )
+			setBlockXfn(
+				getBlockType( block.name ),
+				block.attributes,
+				session.xfn
+			)
 		);
-		session.base = xfn;
-		session.xfn = null;
 		return;
 	}
 
 	const format = session.activeFormat;
 	if ( ! format ) {
-		notApplied();
+		notSaved();
 		return;
 	}
-	const range = editedRange( session.value, format );
 	const current = format.attributes?.[ relKey ] ?? '';
-	const rel = mergeRel( current, current, xfnToWrite( session, current ) );
+	const rel = mergeRel( current, current, session.xfn );
 	if ( rel !== current ) {
 		session.onChange(
-			replaceLinkInRange(
+			replaceFormat(
 				session.value,
-				range.start,
-				range.end,
+				format,
 				withRel( format, rel, relKey )
 			)
 		);
 	}
-}
-
-/**
- * What a click or key press in a link control asks for.
- *
- * @param {Event}   event   Click or keydown.
- * @param {Element} control The control it happened in.
- * @return {Object} trigger ('apply', 'xfn-enter', 'core-enter' or null),
- *                  whether Core has a pending change, and whether the URL
- *                  field is empty.
- */
-function readEvent( event, control ) {
-	const { target } = event;
-	let trigger = null;
-	if ( event.type === 'click' ) {
-		if ( target.closest?.( '.block-editor-link-control__search-submit' ) ) {
-			trigger = 'apply';
-		}
-	} else if ( event.key === 'Enter' ) {
-		trigger = target.closest?.( '.xfn-collapsible-section' )
-			? 'xfn-enter'
-			: 'core-enter';
-	}
-
-	// Core's Apply is disabled exactly when none of Core's fields has a
-	// pending change; read that from the props React rendered it with.
-	const button = control.querySelector(
-		'.block-editor-link-control__search-submit'
-	);
-	const propsKey =
-		button &&
-		Object.keys( button ).find( ( name ) =>
-			name.startsWith( '__reactProps$' )
-		);
-	const corePending = propsKey
-		? button[ propsKey ][ 'aria-disabled' ] !== true
-		: true;
-	const url = control.querySelector(
-		'.block-editor-link-control__search-input input'
-	)?.value;
-
-	return { trigger, corePending, urlEmpty: ! ( url ?? '' ).trim() };
 }
 
 /**
@@ -492,28 +402,43 @@ function readEvent( event, control ) {
 const listeningRoots = new WeakSet();
 
 /**
- * Stop treating a session's control as active.
+ * Whether an event submits the link control: a click on Apply, or Enter in
+ * one of Core's text fields.
  *
- * @param {Object} session Session.
+ * @param {Event} event Click or keydown.
+ * @return {boolean} True for a submission.
  */
-function disarm( session ) {
-	session.armed = false;
-	armed.delete( session );
+function isSubmit( event ) {
+	const { target } = event;
+	if ( event.type === 'click' ) {
+		return Boolean(
+			target.closest?.( '.block-editor-link-control__search-submit' )
+		);
+	}
+	return (
+		event.key === 'Enter' &&
+		Boolean(
+			target.matches?.(
+				'input:not([type="checkbox"]):not([type="radio"]), textarea'
+			)
+		) &&
+		! target.closest( '.xfn-collapsible-section' )
+	);
 }
 
 /**
- * Listen on the React root that renders a link control.
+ * Listen on the React root that renders the link popover.
  *
- * Capture runs before React handles the event, while the DOM is intact: it
- * reads what the event asks for and arms the control's session, so a change
- * Core applies during this event carries XFN. Bubble, added after React's
- * listener on the same node, runs after Core has handled it. A zero-delay
- * timeout disarms the session even if something stopped the event.
+ * The capture listener runs before React handles the event, while the DOM is
+ * intact: it notes the link control and the URL field, and arms the session
+ * so the block update Core makes during this event carries XFN. The bubble
+ * listener, added after React's on the same node, runs after Core has
+ * handled the event and disarms it.
  *
- * @param {Element} control A link control in that root.
+ * @param {Element} linkControls A link control in that root.
  */
-export function listenForApply( control ) {
-	let root = control;
+export function listenForApply( linkControls ) {
+	let root = linkControls;
 	while (
 		root.parentElement &&
 		! Object.keys( root ).some( ( key ) =>
@@ -532,19 +457,20 @@ export function listenForApply( control ) {
 		root.addEventListener(
 			type,
 			( event ) => {
-				const owningControl = event.target.closest?.(
+				const control = event.target.closest?.(
 					'.block-editor-link-control'
 				);
-				const session = owningControl && sessions.get( owningControl );
-				if ( ! session ) {
+				const session = sectionSession;
+				if ( ! control || ! session || control !== session.control ) {
 					return;
 				}
 				session.armed = true;
-				armed.add( session );
-				setTimeout( () => disarm( session ), 0 );
 				seen.set( event, {
-					session,
-					...readEvent( event, owningControl ),
+					control,
+					url: control.querySelector(
+						'.block-editor-link-control__search-input input'
+					)?.value,
+					submit: isSubmit( event ),
 				} );
 			},
 			true
@@ -554,130 +480,17 @@ export function listenForApply( control ) {
 			if ( ! record ) {
 				return;
 			}
-			const { session, trigger, corePending, urlEmpty } = record;
-			disarm( session );
-			const applied = session.applied;
-			session.applied = false;
-			if ( ! trigger || applied || session.xfn === null ) {
-				return;
+			if ( sectionSession ) {
+				sectionSession.armed = false;
 			}
-			if (
-				! corePending &&
-				! urlEmpty &&
-				( trigger === 'apply' || trigger === 'xfn-enter' )
-			) {
-				writeXfnOnly( session );
-				return;
+			if ( record.submit ) {
+				writeIfCoreAppliedNothing( record );
+			} else if ( sectionSession ) {
+				// A change Core applied outside a submission (a suggestion
+				// click) already carried XFN; don't count it for a later
+				// Apply.
+				sectionSession.applied = false;
 			}
-			notApplied();
 		} );
 	} );
-}
-
-/**
- * React roots mounted into link controls, keyed by their container.
- */
-const mountedRoots = new Map();
-
-/**
- * Unmount the roots whose control has closed and taken the container with it.
- */
-export function unmountDetachedRoots() {
-	mountedRoots.forEach( ( root, container ) => {
-		if ( ! container.isConnected ) {
-			root.unmount();
-			mountedRoots.delete( container );
-		}
-	} );
-}
-
-/**
- * Let Apply be clicked when only XFN changed. Core keeps it aria-disabled
- * until one of its own fields changes; its React props still say so, which
- * is what the write decision reads.
- *
- * @param {Element} control The link control.
- */
-function enableApply( control ) {
-	control
-		.querySelectorAll( '.block-editor-link-control__search-submit' )
-		.forEach( ( button ) => {
-			button.removeAttribute( 'aria-disabled' );
-			button.classList.add( 'xfn-apply-ready' );
-		} );
-}
-
-/**
- * Mount an XFN section in one link control, if its owner can be proven and
- * its Advanced settings are open. Each control gets its own section.
- *
- * @param {Element} control Link control element.
- * @return {Object|null} The session the section writes to, or null.
- */
-export function mountSection( control ) {
-	const advanced = control.querySelector(
-		'.block-editor-link-control__tools .components-button'
-	);
-	const settings = control.querySelector(
-		'.block-editor-link-control__settings'
-	);
-	if (
-		advanced?.getAttribute( 'aria-expanded' ) !== 'true' ||
-		! settings ||
-		settings.querySelector( '.xfn-collapsible-section' )
-	) {
-		return null;
-	}
-
-	const owner = ownerOfControl( control );
-	if ( ! owner ) {
-		return null;
-	}
-	if ( owner.kind === 'block' ) {
-		const attributes = select( 'core/block-editor' ).getBlockAttributes(
-			owner.clientId
-		);
-		if ( ! attributes ) {
-			return null;
-		}
-		if ( owner.control !== control ) {
-			owner.rel = getBlockRel( getBlockType( owner.name ), attributes );
-			owner.base = parseRelAttribute( owner.rel ).xfn;
-		}
-	}
-	// A remount in the same control keeps the pending choice.
-	if ( owner.control !== control ) {
-		owner.xfn = null;
-		owner.control = control;
-	}
-	owner.applied = false;
-	sessions.set( control, owner );
-	listenForApply( control );
-
-	const container = document.createElement( 'div' );
-	container.className = 'xfn-collapsible-section';
-	settings.appendChild( container );
-	const root = createRoot( container );
-	mountedRoots.set( container, root );
-	root.render(
-		<XFNLinkSettings
-			initialValues={ owner.xfn ?? owner.base }
-			onChange={ ( next ) => {
-				owner.xfn = next;
-				enableApply( control );
-			} }
-		/>
-	);
-	return owner;
-}
-
-/**
- * Mount sections in every eligible link control in a document.
- *
- * @param {Document} doc Document to scan.
- */
-export function mountSections( doc ) {
-	doc.querySelectorAll( '.block-editor-link-control' ).forEach(
-		mountSection
-	);
 }
