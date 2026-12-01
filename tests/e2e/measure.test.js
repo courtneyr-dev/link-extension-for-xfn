@@ -78,3 +78,17 @@ test( 'an inset ring the same color as the control is no indicator', async () =>
 		JSON.stringify( result )
 	);
 } );
+
+test( 'a ring cut away by a clip path is no indicator', async () => {
+	const result = await measure(
+		'#b { clip-path: inset(0); } #b:focus { box-shadow: 0 0 0 2px #000; }'
+	);
+	assert.ok( result instanceof Error, JSON.stringify( result ) );
+} );
+
+test( 'an outline on a fully transparent element is no indicator', async () => {
+	const result = await measure(
+		'#b { opacity: 0; } #b:focus { outline: 2px solid #000; }'
+	);
+	assert.ok( result instanceof Error, JSON.stringify( result ) );
+} );

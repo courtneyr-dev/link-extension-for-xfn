@@ -14,7 +14,10 @@ import {
 	linkFormatsAddedBy,
 	replaceFormat,
 	withRel,
-	linkEditMerged,
+	anchorAt,
+	linkEditJoined,
+	applyXfnChange,
+	replaceLinkInRange,
 } from '../rel.js';
 import { XFN_RELATIONSHIPS } from '../relationships.js';
 
@@ -308,36 +311,102 @@ const valueOf = ( text, runs ) => {
 	return { text, formats, replacements: [], start: 0, end: 0 };
 };
 
-test( 'an edit that joins two adjacent links counts as a merge', () => {
-	const alpha = linkTo( 'https://e.test/a', 'friend' );
-	const bravo = linkTo( 'https://e.test/b' );
-	const before = valueOf( 'AlphaBravo', [
-		[ alpha, 0, 5 ],
-		[ bravo, 5, 10 ],
-	] );
-	const joined = linkTo( 'https://e.test/b' );
-	const after = valueOf( 'AlphaBravo', [ [ joined, 0, 10 ] ] );
-	assert.equal( linkEditMerged( before, after, true, 0 ), true );
-
-	const kept = valueOf( 'AlphaBravo', [
-		[ linkTo( 'https://e.test/c' ), 0, 5 ],
-		[ bravo, 5, 10 ],
-	] );
-	assert.equal( linkEditMerged( before, kept, true, 0 ), false );
-
-	const unlinked = valueOf( 'AlphaBravo', [ [ bravo, 5, 10 ] ] );
+test( 'anchors follow the serializer: same link object under different outer formats stays two anchors', () => {
+	const link = linkTo( 'https://e.test/b' );
+	const strong = { type: 'core/bold' };
+	const em = { type: 'core/italic' };
+	const value = { text: 'AlphaBravo', formats: [], replacements: [] };
+	for ( let i = 0; i < 5; i++ ) {
+		value.formats[ i ] = [ strong, link ];
+	}
+	for ( let i = 5; i < 10; i++ ) {
+		value.formats[ i ] = [ em, link ];
+	}
+	assert.deepEqual(
+		[ anchorAt( value, 0 ).start, anchorAt( value, 0 ).end ],
+		[ 0, 5 ]
+	);
 	assert.equal(
-		linkEditMerged( before, unlinked, true, 0 ),
+		linkEditJoined( value, { start: 0, end: 5 }, 0 ),
 		false,
-		'Removing the link is not a merge.'
+		'Alpha and Bravo stay separate anchors.'
 	);
 
-	const added = valueOf( 'AlphaBravo', [ [ bravo, 0, 10 ] ] );
-	const plain = valueOf( 'AlphaBravo', [ [ bravo, 5, 10 ] ] );
+	const patched = replaceLinkInRange(
+		value,
+		0,
+		5,
+		withRel( link, 'friend met' )
+	);
+	assert.equal( patched.formats[ 0 ][ 1 ].attributes.rel, 'friend met' );
 	assert.equal(
-		linkEditMerged( plain, added, false, 0 ),
-		true,
-		'A new link that joins its neighbor is a merge.'
+		patched.formats[ 7 ][ 1 ],
+		link,
+		"Bravo keeps its own link format although it's the same object."
+	);
+} );
+
+test( 'an edit that makes the link take over its neighbor is a join', () => {
+	const joined = linkTo( 'https://e.test/b' );
+	const after = valueOf( 'AlphaBravo', [ [ joined, 0, 10 ] ] );
+	assert.equal( linkEditJoined( after, { start: 0, end: 5 }, 0 ), true );
+	assert.equal( linkEditJoined( after, { start: 5, end: 10 }, 0 ), true );
+
+	const unlinked = valueOf( 'AlphaBravo', [
+		[ linkTo( 'https://e.test/b' ), 5, 10 ],
+	] );
+	assert.equal(
+		linkEditJoined( unlinked, { start: 0, end: 5 }, 0 ),
+		false,
+		'Removing the link is not a join.'
+	);
+
+	const longer = valueOf( 'New AlphaBravo', [
+		[ linkTo( 'https://e.test/c' ), 0, 9 ],
+		[ linkTo( 'https://e.test/b' ), 9, 14 ],
+	] );
+	assert.equal(
+		linkEditJoined( longer, { start: 0, end: 5 }, 4 ),
+		false,
+		'Longer link text alone is not a join.'
+	);
+} );
+
+test( "the author's XFN change applies on top of the link's current tokens", () => {
+	// Opened with friend; author added Met; meanwhile someone added Kin.
+	assert.deepEqual(
+		applyXfnChange(
+			[ 'friend' ],
+			[ 'friend', 'met' ],
+			[ 'friend', 'kin' ],
+			XFN_RELATIONSHIPS
+		),
+		[ 'friend', 'kin', 'met' ]
+	);
+	// The author removed Friend: it goes, Kin stays.
+	assert.deepEqual(
+		applyXfnChange(
+			[ 'friend' ],
+			[],
+			[ 'friend', 'kin' ],
+			XFN_RELATIONSHIPS
+		),
+		[ 'kin' ]
+	);
+	// A one-choice category: choosing Acquaintance replaces Friend.
+	assert.deepEqual(
+		applyXfnChange(
+			[ 'friend' ],
+			[ 'acquaintance' ],
+			[ 'friend', 'kin' ],
+			XFN_RELATIONSHIPS
+		),
+		[ 'kin', 'acquaintance' ]
+	);
+	// Me stays alone.
+	assert.deepEqual(
+		applyXfnChange( [], [ 'me' ], [ 'kin' ], XFN_RELATIONSHIPS ),
+		[ 'me' ]
 	);
 } );
 

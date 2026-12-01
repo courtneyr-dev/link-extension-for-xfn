@@ -688,3 +688,263 @@ test( 'navigation: one Apply of URL, label and XFN is one undo step', async () =
 		'One undo restores URL, label and rel together.'
 	);
 } );
+
+/**
+ * Render a LinkControl the plugin can't trace to any link, first in the
+ * document, with its Advanced settings open.
+ *
+ * @param {string} url Its URL.
+ */
+async function renderForeignLinkControl( url ) {
+	await page.evaluate( ( href ) => {
+		const { createElement, createRoot } = window.wp.element;
+		const LinkControl =
+			window.wp.blockEditor.LinkControl ??
+			window.wp.blockEditor.__experimentalLinkControl;
+		const host = document.createElement( 'div' );
+		host.id = 'xfn-foreign-control';
+		document.body.prepend( host );
+		createRoot( host ).render(
+			createElement( LinkControl, {
+				value: { url: href },
+				forceIsEditingLink: true,
+				onChange: () => {},
+			} )
+		);
+	}, url );
+	const foreign = page.locator(
+		'#xfn-foreign-control .block-editor-link-control'
+	);
+	await foreign.waitFor();
+	const advanced = foreign
+		.locator( '.block-editor-link-control__tools button' )
+		.first();
+	if ( ( await advanced.getAttribute( 'aria-expanded' ) ) !== 'true' ) {
+		await advanced.click();
+	}
+	await page.waitForTimeout( 400 );
+	return foreign;
+}
+
+test( 'two link controls: a control the plugin cannot trace gets no section, and Apply writes only its own link (inline)', async () => {
+	await openEditor( page );
+	await insertBlocks(
+		page,
+		paragraph(
+			'<a href="https://two.example/" rel="sponsored friend">Alpha</a>'
+		) +
+			paragraph(
+				'<a href="https://two.example/" rel="ugc kin">Bravo</a>'
+			)
+	);
+	await openInlineLink( page, 'Alpha' );
+	await openXfnSection( page );
+	const foreign = await renderForeignLinkControl( 'https://two.example/' );
+	assert.equal(
+		await foreign.locator( '.xfn-collapsible-section' ).count(),
+		0,
+		'No XFN section in a control with no provable owner.'
+	);
+
+	const alphaSection = page.locator(
+		'.block-editor-link-control:not(#xfn-foreign-control *) .xfn-collapsible-section'
+	);
+	assert.equal(
+		await option( alphaSection, 'radio', 'Friend' ).isChecked(),
+		true
+	);
+	await option( alphaSection, 'checkbox', 'Met' ).check();
+	await page
+		.locator(
+			'.block-editor-link-control:not(#xfn-foreign-control *) .block-editor-link-control__search-submit'
+		)
+		.last()
+		.click();
+	await settle();
+
+	assert.deepEqual( await relOfText( 'Alpha' ), [
+		'friend',
+		'met',
+		'sponsored',
+	] );
+	assert.deepEqual( await relOfText( 'Bravo' ), [ 'kin', 'ugc' ] );
+} );
+
+test( 'two link controls: a control the plugin cannot trace gets no section, and Apply writes only its own link (Navigation)', async () => {
+	await openEditor( page );
+	const { linkIds } = await insertSavedNavigation(
+		'<!-- wp:navigation-link {"label":"Alpha","url":"https://two-nav.example/","rel":"sponsored friend","kind":"custom"} /--><!-- wp:navigation-link {"label":"Bravo","url":"https://two-nav.example/","rel":"ugc kin","kind":"custom"} /-->',
+		2
+	);
+	await openNavigationLink( page, linkIds[ 0 ] );
+	await openXfnSection( page );
+	const foreign = await renderForeignLinkControl(
+		'https://two-nav.example/'
+	);
+	assert.equal(
+		await foreign.locator( '.xfn-collapsible-section' ).count(),
+		0
+	);
+	const alphaSection = page.locator(
+		'.block-editor-link-control:not(#xfn-foreign-control *) .xfn-collapsible-section'
+	);
+	await option( alphaSection, 'checkbox', 'Met' ).check();
+	await page
+		.locator(
+			'.block-editor-link-control:not(#xfn-foreign-control *) .block-editor-link-control__search-submit'
+		)
+		.last()
+		.click();
+	await settle();
+
+	const links = await navLinks();
+	assert.deepEqual(
+		relTokens( links.find( ( a ) => a.label === 'Alpha' ).rel ),
+		[ 'friend', 'met', 'sponsored' ]
+	);
+	assert.deepEqual(
+		relTokens( links.find( ( a ) => a.label === 'Bravo' ).rel ),
+		[ 'kin', 'ugc' ]
+	);
+} );
+
+test( 'a stored URL Core rejects, with the link text edited, writes no XFN by Apply or by Enter', async () => {
+	for ( const submit of [ 'Apply', 'Enter' ] ) {
+		await openEditor( page );
+		await insertBlocks(
+			page,
+			paragraph( '<a href="bad url" rel="kin">Bad link</a>' )
+		);
+		await openInlineLink( page, 'Bad link' );
+		const section = await openXfnSection( page );
+		await option( section, 'checkbox', 'Met' ).check();
+		const text = control().locator(
+			'.block-editor-link-control__text-content input'
+		);
+		await text.fill( 'New bad link' );
+		if ( submit === 'Apply' ) {
+			await page.locator( APPLY ).last().click();
+		} else {
+			await control()
+				.locator( '.block-editor-link-control__search-input input' )
+				.press( 'Enter' );
+		}
+		await settle();
+
+		const [ anchor ] = await anchorsInEditor( page );
+		assert.equal( anchor.text, 'Bad link', submit );
+		assert.deepEqual( relTokens( anchor.rel ), [ 'kin' ], submit );
+	}
+} );
+
+test( 'Enter in the CSS classes field writes no XFN', async () => {
+	await openEditor( page );
+	await insertBlocks(
+		page,
+		paragraph(
+			'<a href="https://classes.example/" class="example">Class enter</a>'
+		)
+	);
+	await openInlineLink( page, 'Class enter' );
+	const section = await openXfnSection( page );
+	await option( section, 'checkbox', 'Met' ).check();
+	await control()
+		.getByRole( 'textbox', { name: 'CSS classes' } )
+		.press( 'Enter' );
+	await settle();
+
+	const [ anchor ] = await anchorsInEditor( page );
+	assert.deepEqual( relTokens( anchor.rel ), [] );
+	assert.equal( anchor.class, 'example' );
+} );
+
+test( 'links that stay separate under different formatting keep their XFN and gain the new choice', async () => {
+	await openEditor( page );
+	await insertBlocks(
+		page,
+		paragraph(
+			'<strong><a href="https://format.example/a" rel="friend">Alpha</a></strong><em><a href="https://format.example/b">Bravo</a></em>'
+		)
+	);
+	await openInlineLink( page, 'Alpha' );
+	const section = await openXfnSection( page );
+	await control()
+		.locator( '.block-editor-link-control__search-input input' )
+		.fill( 'https://format.example/b' );
+	await option( section, 'checkbox', 'Met' ).check();
+	await page.locator( APPLY ).last().click();
+	await settle();
+
+	const anchors = await anchorsInEditor( page );
+	assert.equal( anchors.length, 2, JSON.stringify( anchors ) );
+	const alpha = anchors.find( ( a ) => a.text === 'Alpha' );
+	const bravo = anchors.find( ( a ) => a.text === 'Bravo' );
+	assert.equal( alpha.href, 'https://format.example/b' );
+	assert.deepEqual( relTokens( alpha.rel ), [ 'friend', 'met' ] );
+	assert.deepEqual( relTokens( bravo.rel ), [] );
+	assert.equal( await notSavedNotice(), false );
+} );
+
+test( 'navigation: Unsync and edit keeps the new URL and the XFN choice, in one undo step', async () => {
+	await openEditor( page );
+	const pageRecord = await page.evaluate( async () => {
+		const created = await window.wp.apiFetch( {
+			path: '/wp/v2/pages',
+			method: 'POST',
+			data: { title: 'Bound page', status: 'publish' },
+		} );
+		return { id: created.id, link: created.link };
+	} );
+	const bound = {
+		label: 'Bound',
+		type: 'page',
+		id: pageRecord.id,
+		url: pageRecord.link,
+		kind: 'post-type',
+		rel: 'sponsored',
+		metadata: {
+			bindings: {
+				url: { source: 'core/post-data', args: { field: 'link' } },
+			},
+		},
+	};
+	const { linkIds } = await insertSavedNavigation(
+		`<!-- wp:navigation-link ${ JSON.stringify( bound ) } /-->`,
+		1
+	);
+	await openNavigationLink( page, linkIds[ 0 ] );
+	const section = await openXfnSection( page );
+	await option( section, 'radio', 'Friend' ).check();
+	await control().getByRole( 'button', { name: 'Unsync and edit' } ).click();
+	await control()
+		.locator( '.block-editor-link-control__search-input input' )
+		.fill( 'https://unsynced.example/' );
+	await page.locator( APPLY ).last().click();
+	await settle();
+
+	let [ link ] = await navLinks();
+	assert.equal( link.url, 'https://unsynced.example/' );
+	assert.equal( link.kind, 'custom' );
+	assert.equal( link.metadata?.bindings?.url, undefined );
+	assert.deepEqual( relTokens( link.rel ), [ 'friend', 'sponsored' ] );
+	assert.equal(
+		await notSavedNotice(),
+		false,
+		'No "not saved" notice when Core applied the change.'
+	);
+
+	await page.evaluate( () =>
+		window.wp.data.dispatch( 'core/editor' ).undo()
+	);
+	await page.waitForTimeout( 500 );
+	[ link ] = await navLinks();
+	assert.deepEqual(
+		{
+			url: link.url,
+			rel: link.rel,
+			bound: Boolean( link.metadata?.bindings?.url ),
+		},
+		{ url: pageRecord.link, rel: 'sponsored', bound: true },
+		'One undo restores URL, binding and rel together.'
+	);
+} );
