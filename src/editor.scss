@@ -139,270 +139,84 @@
   }
 }
 
-/* === COLLAPSIBLE SECTION STYLES === */
+/* === LINK POPOVER XFN SECTION === */
 
-.xfn-collapsible-section {
-  border: none;
-  border-radius: 0;
-  background: transparent;
-  overflow: visible;
-}
-
-.xfn-section-toggle {
-  display: flex !important;
-  align-items: center;
-  justify-content: space-between;
-  width: 100%;
-  padding: 12px 16px;
-  background: #fff;
-  border: none;
-  border-bottom: 1px solid #ddd;
-  font-size: 13px;
-  font-weight: 500;
-  color: #1e1e1e;
-  cursor: pointer;
-  transition: all 0.15s ease;
-  text-align: left;
-
-  &:hover {
-    background: #f6f7f7;
-  }
-
-  &:focus {
-    box-shadow: inset 0 0 0 1px #2271b1;
-    outline: none;
-  }
-
-  &[aria-expanded="true"] {
-    background: #f6f7f7;
-    border-bottom-color: #ddd;
-
-    .xfn-chevron {
-      transform: rotate(180deg);
-    }
-  }
-}
-
-.xfn-count-badge {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  margin-left: 8px;
-  padding: 0;
-  background: #1e1e1e;
-  color: white;
-  font-size: 11px;
-  font-weight: 500;
-  border-radius: 10px;
-  min-width: 20px;
-  height: 20px;
-  text-align: center;
-  line-height: 1;
-}
-
-.xfn-chevron {
-  width: 18px;
-  height: 18px;
-  transition: transform 0.2s ease;
-  flex-shrink: 0;
-  fill: currentColor;
-}
-
-.xfn-section-content {
-  padding: 16px;
-  animation: xfn-expand 0.2s ease-out;
-
-  &[style*="display: none"] {
-    animation: xfn-collapse 0.15s ease-in;
-  }
-}
-
-.xfn-section-description {
-  font-size: 12px;
-  color: #757575;
-  margin: 0 0 16px 0;
-  line-height: 1.4;
-}
-
-.xfn-relationships {
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
-}
-
-.xfn-category {
-  margin-bottom: 20px;
-
-  &:last-child {
-    margin-bottom: 0;
-  }
-
-  h4 {
-    font-size: 11px;
-    font-weight: 600;
-    color: #1e1e1e;
-    margin: 0 0 8px 0;
-    line-height: 1.4;
-    text-transform: uppercase;
-    letter-spacing: 0.5px;
-  }
-
-  .components-toggle-group-control {
-    margin-bottom: 0;
-  }
-
-  .components-toggle-group-control-option {
-    font-size: 12px;
-  }
-}
-
-.xfn-checkbox-group {
-  h4 {
-    font-size: 11px;
-    font-weight: 600;
-    color: #1e1e1e;
-    margin: 0 0 8px 0;
-    line-height: 1.4;
-    text-transform: uppercase;
-    letter-spacing: 0.5px;
-  }
-
-  .xfn-checkbox-controls {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-
-    .components-checkbox-control {
-      margin-bottom: 0;
-    }
-
-    .components-checkbox-control__label {
-      font-size: 13px;
-    }
-  }
-}
-
-.xfn-summary {
-  margin-top: 16px;
-  padding: 12px;
-  background: #f6f7f7;
-  border: 1px solid #ddd;
-  border-radius: 2px;
-
-  h4 {
-    font-size: 11px;
-    font-weight: 600;
-    color: #1e1e1e;
-    margin: 0 0 6px 0;
-    line-height: 1.3;
-    text-transform: uppercase;
-    letter-spacing: 0.5px;
-  }
-
-  .xfn-pills {
-    gap: 4px;
-
-    .xfn-pill {
-      font-size: 9px;
-      padding: 3px 6px;
-      border-radius: 10px;
-    }
-  }
-}
-
-/* === LINK CONTROL INTEGRATION STYLES === */
-
-/* XFN Controls in Link Control Advanced Panel */
-.block-editor-link-control .xfn-collapsible-section {
-  margin-top: 0;
-  border: none;
-}
-
-.block-editor-link-control .xfn-section-toggle {
-  background: transparent;
-  border: none;
-  border-bottom: 1px solid #ddd;
-  padding: 16px;
-
-  &:hover {
-    background: transparent;
-  }
-
-  &:focus {
-    box-shadow: none;
-    outline: 2px solid #2271b1;
-    outline-offset: -2px;
-  }
-
-  &[aria-expanded="true"] {
-    background: transparent;
-    border-bottom-color: #ddd;
-  }
-}
-
-.block-editor-link-control .xfn-section-content {
-  padding: 16px;
-  background: transparent;
-}
-
-.block-editor-link-control .xfn-category {
-  margin-bottom: 16px;
-
-  &:last-child {
-    margin-bottom: 0;
-  }
-
-  h4 {
-    font-size: 11px;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.5px;
-    margin-bottom: 8px;
-  }
-}
-
-.block-editor-link-control .xfn-summary {
+/*
+ * The section in the link popover's Advanced settings. Core's Button,
+ * RadioControl and CheckboxControl bring their own colors and focus
+ * styles, so these rules only set layout. Borders use the current text
+ * color, so the section follows the admin color scheme and forced colors.
+ */
+.block-editor-link-control__settings .xfn-collapsible-section {
   margin-top: 12px;
-  padding: 8px 10px;
-  background: #f6f7f7;
-  border-color: #ddd;
+  border-top: 1px solid color-mix(in srgb, currentcolor 25%, transparent);
+}
+
+.xfn-collapsible-section .xfn-section-toggle {
+  width: 100%;
+  justify-content: space-between;
+}
+
+.xfn-collapsible-section .xfn-count-badge {
+  margin-inline: auto 8px;
+  min-width: 20px;
+  padding: 0 6px;
+  border: 1px solid currentcolor;
+  border-radius: 10px;
+  font-size: 11px;
+  line-height: 18px;
+  text-align: center;
+}
+
+.xfn-collapsible-section .xfn-section-content {
+  padding: 8px 0 4px;
+}
+
+.xfn-collapsible-section .xfn-section-description {
+  margin: 0 0 12px;
+  font-size: 12px;
+}
+
+.xfn-link-settings__group {
+  min-width: 0;
+  margin: 0 0 16px;
+  padding: 0;
+  border: 0;
+}
+
+.xfn-link-settings__group .components-radio-control__group-wrapper,
+.xfn-link-settings__options {
+  display: flex;
+  flex-flow: row wrap;
+  justify-content: flex-start;
+  gap: 8px 16px;
+}
+
+.xfn-link-settings__options .components-base-control__field {
+  margin-bottom: 0;
+}
+
+/*
+ * Core draws the checkbox tick in white, which forced colors leave on a
+ * Canvas-colored box, so a checked option looks unchecked. Draw the tick
+ * in the system text color instead.
+ */
+@media (forced-colors: active) {
+  .xfn-link-settings__options svg.components-checkbox-control__checked {
+    color: CanvasText;
+    forced-color-adjust: none;
+  }
+}
+
+.xfn-collapsible-section .xfn-summary {
+  margin-top: 12px;
 
   h4 {
-    font-size: 10px;
-    margin-bottom: 4px;
+    margin: 0 0 6px;
+    font-size: 11px;
+    font-weight: 500;
+    text-transform: uppercase;
   }
-
-  .xfn-pills {
-    gap: 3px;
-
-    .xfn-pill {
-      font-size: 8px;
-      padding: 2px 5px;
-    }
-  }
-}
-
-.block-editor-link-control .xfn-apply-ready {
-  opacity: 1;
-  filter: none;
-  pointer-events: auto;
-}
-
-.block-editor-link-control .xfn-relationships {
-  gap: 12px;
-}
-
-/* Focus styles for accessibility */
-.xfn-radio-group input:focus,
-.xfn-checkbox-group input:focus {
-  box-shadow: 0 0 0 2px #0073aa;
-  border-radius: 2px;
-}
-
-.xfn-radio-group label:focus-within,
-.xfn-checkbox-group label:focus-within {
-  color: #0073aa;
-  font-weight: 500;
 }
 
 /* Accessibility improvements */
@@ -433,8 +247,7 @@
 
 /* High contrast mode support */
 @media (prefers-contrast: high) {
-  .xfn-selected-summary,
-  .xfn-summary {
+  .xfn-selected-summary {
     border-color: #000;
     background: #fff;
   }
@@ -444,32 +257,10 @@
   }
 
   .xfn-category-section,
-  .xfn-collapsible-section,
   .xfn-toolbar-header {
     border-color: #000;
   }
 
-  .xfn-section-toggle {
-    border-color: #000;
-    background: #fff;
-    color: #000;
-
-    &:hover,
-    &[aria-expanded="true"] {
-      background: #000;
-      color: #fff;
-    }
-  }
-
-  .xfn-category .components-button {
-    border-color: #000;
-
-    &.is-pressed {
-      background: #000;
-      color: #fff;
-      border-color: #000;
-    }
-  }
 }
 
 /* Responsive adjustments */
@@ -483,52 +274,9 @@
     min-width: 280px;
     max-width: 320px;
   }
-
-  .xfn-category .components-button-group,
-  .xfn-category .xfn-button-group {
-    flex-direction: column;
-    align-items: stretch;
-
-    .components-button {
-      justify-content: flex-start;
-    }
-  }
-
-  .xfn-section-toggle {
-    padding: 10px 12px;
-    font-size: 12px;
-  }
-
-  .xfn-section-content {
-    padding: 12px;
-  }
 }
 
 /* Animation keyframes */
-@keyframes xfn-expand {
-  from {
-    opacity: 0;
-    max-height: 0;
-    transform: translateY(-5px);
-  }
-  to {
-    opacity: 1;
-    max-height: 500px;
-    transform: translateY(0);
-  }
-}
-
-@keyframes xfn-collapse {
-  from {
-    opacity: 1;
-    max-height: 500px;
-  }
-  to {
-    opacity: 0;
-    max-height: 0;
-  }
-}
-
 @keyframes xfn-fade-in {
   from {
     opacity: 0;
@@ -552,8 +300,7 @@
 }
 
 /* Animation for smooth appearance */
-.xfn-selected-summary,
-.xfn-summary {
+.xfn-selected-summary {
   animation: xfn-fade-in 0.2s ease-out;
 }
 
@@ -568,11 +315,6 @@
 
 .xfn-inspector-panel .components-panel__body-content > *:last-child {
   margin-bottom: 0;
-}
-
-/* Ensure XFN controls don't interfere with existing link control styling */
-.block-editor-link-control .xfn-collapsible-section {
-  border-top-color: #ddd;
 }
 
 /* Scrollbar styling for toolbar popover */
@@ -592,44 +334,4 @@
 
 .xfn-toolbar-popover-content::-webkit-scrollbar-thumb:hover {
   background: #a1a1a1;
-}
-
-/* Ensure proper toggle button layout */
-.xfn-section-toggle {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.xfn-section-toggle .xfn-count-badge {
-  margin-left: auto;
-  margin-right: 8px;
-}
-
-/* Improve button group spacing in collapsible sections */
-.xfn-collapsible-section .xfn-button-group {
-  gap: 6px;
-}
-
-.xfn-collapsible-section .xfn-button-group .components-button {
-  font-size: 10px;
-  padding: 3px 7px;
-  min-height: 24px;
-  border-radius: 12px;
-}
-
-/* Ensure proper nesting in link control context */
-.block-editor-link-control__settings .xfn-collapsible-section {
-  margin-top: 12px;
-}
-
-/* Make collapsible sections look consistent with WordPress design */
-.xfn-collapsible-section {
-  border-radius: 2px;
-  overflow: hidden;
-}
-
-.xfn-section-toggle {
-  border-radius: 0;
 }

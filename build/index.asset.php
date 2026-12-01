@@ -7,8 +7,11 @@
 		'wp-compose',
 		'wp-data',
 		'wp-element',
+		'wp-format-library',
 		'wp-hooks',
-		'wp-i18n'
+		'wp-i18n',
+		'wp-primitives',
+		'wp-rich-text'
 	),
-	'version' => '1eeea0876e703f063415'
+	'version' => '322bfa7c515b7dfe5c99'
 );
