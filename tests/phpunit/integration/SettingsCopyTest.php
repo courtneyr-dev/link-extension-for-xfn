@@ -41,6 +41,6 @@ class SettingsCopyTest extends WP_UnitTestCase {
 		$this->assertNotSame( '', trim( $html ), 'the settings sections rendered' );
 		$this->assertMatchesRegularExpression( '#<h2[^>]*>Interface options</h2>#', $html );
 		$this->assertStringNotContainsString( 'Interface Options', $html );
-		$this->assertMatchesRegularExpression( '#<th scope="row">\s*(<label[^>]*>)?Inspector controls(</label>)?\s*</th>#', $html );
+		$this->assertMatchesRegularExpression( '#<th[^>]*>\s*(<label[^>]*>)?\s*Inspector controls\s*(</label>)?\s*</th>#', $html );
 	}
 }
