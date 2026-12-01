@@ -271,60 +271,117 @@ export function withRel( format, rel, key = 'rel' ) {
 }
 
 /**
- * The link runs in a rich-text value: each stretch of characters that
- * carries the same link format object, which serializes as one anchor.
+ * The anchor a character belongs to, as the serializer will write it: the
+ * stretch around the index where the link format and every format outside
+ * it are the same objects. Two links with equal attributes but different
+ * outer formatting (say one in <strong>, one in <em>) stay separate
+ * anchors even when they share a link format object.
  *
  * @param {Object} value Rich-text value.
- * @return {Array<{format: Object, start: number, end: number}>} Runs in order.
+ * @param {number} index Character index.
+ * @return {{start: number, end: number, format: Object}|null} The anchor, or null when the character isn't in a link.
  */
-export function linkRuns( value ) {
-	const runs = [];
-	const length = Math.max(
-		value?.formats?.length ?? 0,
-		value?.text?.length ?? 0
-	);
-	for ( let index = 0; index < length; index++ ) {
-		const format = value.formats[ index ]?.find(
-			( item ) => item?.type === 'core/link'
-		);
-		const last = runs[ runs.length - 1 ];
-		if ( ! format ) {
-			continue;
-		}
-		if ( last && last.format === format && last.end === index ) {
-			last.end = index + 1;
-		} else {
-			runs.push( { format, start: index, end: index + 1 } );
-		}
+export function anchorAt( value, index ) {
+	const chain = ( i ) => {
+		const list = value?.formats?.[ i ] ?? [];
+		const at = list.findIndex( ( format ) => format?.type === 'core/link' );
+		return at === -1 ? null : list.slice( 0, at + 1 );
+	};
+	const same = ( x, y ) =>
+		x && y && x.length === y.length && x.every( ( f, i ) => f === y[ i ] );
+	const own = chain( index );
+	if ( ! own ) {
+		return null;
 	}
-	return runs;
+	let start = index;
+	while ( start > 0 && same( chain( start - 1 ), own ) ) {
+		start--;
+	}
+	let end = index + 1;
+	const length = value.formats.length;
+	while ( end < length && same( chain( end ), own ) ) {
+		end++;
+	}
+	return { start, end, format: own[ own.length - 1 ] };
 }
 
 /**
- * Whether a link edit joined the edited link with a neighboring one.
+ * Whether a link edit made the edited link swallow characters that
+ * belonged to another anchor before the edit (rich text merges adjacent
+ * links whose attributes and outer formatting are equal).
  *
- * Rich text merges adjacent links whose attributes are equal into one
- * format object, so after the merge there is one anchor where there were
- * two and no way to give each its own rel. Removing the link is not a merge.
- *
- * @param {Object}  oldValue    Rich-text value before the edit.
- * @param {Object}  newValue    Rich-text value after the edit.
- * @param {boolean} isEdit      True when an existing link was edited, false
- *                              when a new one was added.
- * @param {number}  editedStart Index where the edited or new link starts.
- * @return {boolean} True when the edit merged two links.
+ * @param {Object}                       newValue Rich-text value after the edit.
+ * @param {{start: number, end: number}} edited   The edited link's range
+ *                                                before the edit.
+ * @param {number}                       delta    Change in text length.
+ * @return {boolean} True when the edited link now extends into another
+ *                   anchor's characters.
  */
-export function linkEditMerged( oldValue, newValue, isEdit, editedStart ) {
-	const stillLinked = newValue?.formats?.[ editedStart ]?.some(
-		( format ) => format?.type === 'core/link'
-	);
-	if ( ! stillLinked ) {
+export function linkEditJoined( newValue, edited, delta ) {
+	const after = anchorAt( newValue, edited.start );
+	if ( ! after ) {
 		return false;
 	}
-	return (
-		linkRuns( newValue ).length <
-		linkRuns( oldValue ).length + ( isEdit ? 0 : 1 )
+	return after.start < edited.start || after.end > edited.end + delta;
+}
+
+/**
+ * Put a format in place of the link format, only within one range.
+ *
+ * @param {Object} value       Rich-text value.
+ * @param {number} start       First index.
+ * @param {number} end         Index after the last.
+ * @param {Object} replacement Link format to use there.
+ * @return {Object} New rich-text value.
+ */
+export function replaceLinkInRange( value, start, end, replacement ) {
+	const formats = value.formats.slice();
+	for ( let i = start; i < end; i++ ) {
+		formats[ i ] = formats[ i ]?.map( ( format ) =>
+			format?.type === 'core/link' ? replacement : format
+		);
+	}
+	const activeFormats = value.activeFormats?.map( ( format ) =>
+		format?.type === 'core/link' &&
+		value.start >= start &&
+		value.start <= end
+			? replacement
+			: format
 	);
+	return {
+		...value,
+		formats,
+		...( activeFormats && { activeFormats } ),
+	};
+}
+
+/**
+ * Apply the author's XFN change to a link's current XFN tokens.
+ *
+ * Only what the author changed since the section opened is applied:
+ * tokens they removed go, tokens they added come in (replacing the rest
+ * of a one-choice category, and Me stays alone). Tokens added to the link
+ * meanwhile by someone else stay.
+ *
+ * @param {string[]} base    XFN tokens when the section opened.
+ * @param {string[]} chosen  XFN tokens the author chose.
+ * @param {string[]} current XFN tokens on the link now.
+ * @param {Object}   groups  XFN_RELATIONSHIPS.
+ * @return {string[]} XFN tokens to write.
+ */
+export function applyXfnChange( base, chosen, current, groups ) {
+	const removed = base.filter( ( token ) => ! chosen.includes( token ) );
+	const added = chosen.filter( ( token ) => ! base.includes( token ) );
+	let result = current.filter( ( token ) => ! removed.includes( token ) );
+	added.forEach( ( token ) => {
+		const category = Object.values( groups ).find( ( group ) =>
+			group.options.some( ( option ) => option.value === token )
+		);
+		result = category
+			? nextXfnValues( result, category, token, true )
+			: [ ...result, token ];
+	} );
+	return normalizeXfn( result );
 }
 
 /**
