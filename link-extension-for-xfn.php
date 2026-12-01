@@ -121,7 +121,7 @@ class XFN_Link_Extension {
 	 */
 	public function add_settings_page() {
 		add_options_page(
-			__( 'Link Extension for XFN Settings', 'link-extension-for-xfn' ),
+			__( 'Link Extension for XFN settings', 'link-extension-for-xfn' ),
 			__( 'Link Extension for XFN', 'link-extension-for-xfn' ),
 			'manage_options',
 			'xfn-link-extension',
@@ -148,14 +148,14 @@ class XFN_Link_Extension {
 
 		add_settings_section(
 			'xfn_interface_settings',
-			__( 'Interface Options', 'link-extension-for-xfn' ),
+			__( 'Interface options', 'link-extension-for-xfn' ),
 			[ $this, 'render_interface_section' ],
 			'xfn-link-extension'
 		);
 
 		add_settings_field(
 			'enable_inspector_controls',
-			__( 'Inspector Controls', 'link-extension-for-xfn' ),
+			__( 'Inspector controls', 'link-extension-for-xfn' ),
 			[ $this, 'render_inspector_controls_field' ],
 			'xfn-link-extension',
 			'xfn_interface_settings'
