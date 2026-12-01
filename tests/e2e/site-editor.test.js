@@ -103,9 +103,10 @@ async function openSiteNavigationLink( label ) {
 	await item.waitFor();
 	const clientId = await item.getAttribute( 'data-block' );
 	// Links inside a Navigation block in a template part are inert in the
-	// canvas, so select the link through the block editor store, or the
-	// Document Overview tree if that store doesn't hold it.
-	const selected = await page.evaluate( ( id ) => {
+	// canvas, so select the link through the block editor store. The
+	// Site Editor's block editor uses the default data registry, which is
+	// the store the plugin wraps; fail if that ever stops being true.
+	const inDefaultRegistry = await page.evaluate( ( id ) => {
 		const store = 'core/block-editor';
 		if ( ! window.wp.data.select( store ).getBlock( id ) ) {
 			return false;
@@ -113,14 +114,11 @@ async function openSiteNavigationLink( label ) {
 		window.wp.data.dispatch( store ).selectBlock( id );
 		return window.wp.data.select( store ).getSelectedBlockClientId() === id;
 	}, clientId );
-	if ( ! selected ) {
-		await page.getByRole( 'button', { name: 'Document Overview' } ).click();
-		await page
-			.locator( '.block-editor-list-view-tree' )
-			.getByRole( 'link', { name: label } )
-			.first()
-			.click();
-	}
+	assert.equal(
+		inDefaultRegistry,
+		true,
+		"The Site Editor's blocks are in the default registry's block editor store."
+	);
 	await page
 		.locator( '.block-editor-block-toolbar button[aria-label="Link"]' )
 		.click();
