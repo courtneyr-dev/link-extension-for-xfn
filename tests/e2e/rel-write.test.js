@@ -885,7 +885,14 @@ test( 'links that stay separate under different formatting keep their XFN and ga
 	assert.equal( await notSavedNotice(), false );
 } );
 
-test( 'navigation: Unsync and edit keeps the new URL and the XFN choice, in one undo step', async () => {
+/**
+ * A Navigation Link bound to a new page, in a saved menu, with its popover
+ * open in edit mode and Advanced expanded.
+ *
+ * @return {Promise<{pageLink: string, section: Object}>} Page URL and the
+ *                                                        XFN section.
+ */
+async function openBoundNavigationLink() {
 	await openEditor( page );
 	const pageRecord = await page.evaluate( async () => {
 		const created = await window.wp.apiFetch( {
@@ -914,15 +921,37 @@ test( 'navigation: Unsync and edit keeps the new URL and the XFN choice, in one 
 	);
 	await openNavigationLink( page, linkIds[ 0 ] );
 	const section = await openXfnSection( page );
-	await option( section, 'radio', 'Friend' ).check();
+	return { pageLink: pageRecord.link, section };
+}
+
+async function unsyncAndApply( url ) {
 	await control().getByRole( 'button', { name: 'Unsync and edit' } ).click();
 	await control()
 		.locator( '.block-editor-link-control__search-input input' )
-		.fill( 'https://unsynced.example/' );
+		.fill( url );
 	await page.locator( APPLY ).last().click();
 	await settle();
+}
 
-	let [ link ] = await navLinks();
+async function undo() {
+	await page.evaluate( () =>
+		window.wp.data.dispatch( 'core/editor' ).undo()
+	);
+	await page.waitForTimeout( 500 );
+	const [ link ] = await navLinks();
+	return {
+		url: link.url,
+		rel: link.rel,
+		bound: Boolean( link.metadata?.bindings?.url ),
+	};
+}
+
+test( 'navigation: Unsync and edit keeps the new URL and the XFN choice, without a notice', async () => {
+	const { pageLink, section } = await openBoundNavigationLink();
+	await option( section, 'radio', 'Friend' ).check();
+	await unsyncAndApply( 'https://unsynced.example/' );
+
+	const [ link ] = await navLinks();
 	assert.equal( link.url, 'https://unsynced.example/' );
 	assert.equal( link.kind, 'custom' );
 	assert.equal( link.metadata?.bindings?.url, undefined );
@@ -933,18 +962,28 @@ test( 'navigation: Unsync and edit keeps the new URL and the XFN choice, in one 
 		'No "not saved" notice when Core applied the change.'
 	);
 
-	await page.evaluate( () =>
-		window.wp.data.dispatch( 'core/editor' ).undo()
+	// Core records Unsync and edit as two history steps (clearing the
+	// binding, then the URL); see the baseline test below. XFN rides in
+	// Core's own update, so two undos restore URL, binding and rel.
+	await undo();
+	assert.deepEqual( await undo(), {
+		url: pageLink,
+		rel: 'sponsored',
+		bound: true,
+	} );
+} );
+
+test( 'navigation baseline: Core alone records Unsync and edit as two undo steps', async () => {
+	await openBoundNavigationLink();
+	await unsyncAndApply( 'https://unsynced-baseline.example/' );
+	const afterOne = await undo();
+	assert.equal(
+		afterOne.bound,
+		false,
+		`One undo leaves the binding cleared with no XFN choice at all: ${ JSON.stringify(
+			afterOne
+		) }`
 	);
-	await page.waitForTimeout( 500 );
-	[ link ] = await navLinks();
-	assert.deepEqual(
-		{
-			url: link.url,
-			rel: link.rel,
-			bound: Boolean( link.metadata?.bindings?.url ),
-		},
-		{ url: pageRecord.link, rel: 'sponsored', bound: true },
-		'One undo restores URL, binding and rel together.'
-	);
+	const afterTwo = await undo();
+	assert.equal( afterTwo.bound, true );
 } );
