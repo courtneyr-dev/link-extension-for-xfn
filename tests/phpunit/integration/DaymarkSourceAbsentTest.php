@@ -52,6 +52,7 @@ class DaymarkSourceAbsentTest extends WP_UnitTestCase {
 				'enabled'       => true,
 				'subscriptions' => [ 3, 12 ],
 				'identities'    => [ 7 ],
+				'identity_urls' => [],
 			],
 			get_option( self::OPTION )
 		);
@@ -66,6 +67,7 @@ class DaymarkSourceAbsentTest extends WP_UnitTestCase {
 				'enabled'       => false,
 				'subscriptions' => [],
 				'identities'    => [],
+				'identity_urls' => [],
 			],
 			get_option( self::OPTION )
 		);
@@ -81,6 +83,7 @@ class DaymarkSourceAbsentTest extends WP_UnitTestCase {
 				'enabled'       => true,
 				'subscriptions' => [ 3 ],
 				'identities'    => [ 7 ],
+				'identity_urls' => [],
 			],
 			get_option( self::OPTION )
 		);

@@ -300,6 +300,7 @@ class DaymarkBlogrollSourceTest extends WP_UnitTestCase {
 		$stored = get_option( self::OPTION );
 		$this->assertSame( [ $this->subs['alpha'] ], $stored['subscriptions'], 'the selection survives being turned off' );
 		$this->assertSame( [ $this->users['owner'] ], $stored['identities'] );
+		$this->assertSame( [ $this->users['owner'] => 'https://social.example/@owner' ], $stored['identity_urls'] );
 		$this->assert_no_outbound();
 	}
 
@@ -312,6 +313,21 @@ class DaymarkBlogrollSourceTest extends WP_UnitTestCase {
 		$this->assertSame( 0, $this->count_anchor( $anchors, 'https://alpha.example/', null ) );
 		$this->assertStringNotContainsString( 'social.example', $html );
 		$this->assertStringNotContainsString( 'Following', $html );
+		$this->assert_no_outbound();
+	}
+
+	public function test_identity_url_changed_after_selection_waits_for_a_new_save(): void {
+		$this->select( [], [ 'owner' ] );
+		$this->assertSame( [ $this->users['owner'] => 'https://social.example/@owner' ], get_option( self::OPTION )['identity_urls'], 'the save records the URL the site owner saw' );
+
+		update_user_meta( $this->users['owner'], Daymark_Microformats::REL_ME_META_KEY, 'https://social.example/@someone-else' );
+		[ $html, $anchors ] = $this->render( '<!-- wp:xfn/blogroll /-->' );
+		$this->assertStringNotContainsString( 'https://social.example/@someone-else', $html, 'a URL changed after approval is not published' );
+		$this->assertSame( 0, $this->count_anchor( $anchors, 'https://social.example/@owner', 'me' ), 'the old URL is gone from Daymark, so it is not published either' );
+
+		$this->select( [], [ 'owner' ] );
+		[ , $anchors ] = $this->render( '<!-- wp:xfn/blogroll /-->' );
+		$this->assertSame( 1, $this->count_anchor( $anchors, 'https://social.example/@someone-else', 'me' ), 'saving again approves the new URL' );
 		$this->assert_no_outbound();
 	}
 
