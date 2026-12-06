@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Daymark sources on Settings > Link Extension for XFN, shown while Daymark is active. Off by default. When on, the XFN Blogroll block adds the Daymark subscriptions and rel=me profile links you tick. A subscription is listed under Following with no `rel`, so following a feed never becomes an XFN relationship. A rel=me link is listed under `me` once, and skipped when a curated rel=me link has the same URL. A subscription that is inactive, deleted, or has login details or a token-like query in its site URL is left out.
+- Turning the source off renders the curated Blogroll exactly as before and keeps your selection. Nothing in Daymark's subscriptions, user profiles or posts is written.
+- Daymark's own Blogroll block, OPML file and `rel="blogroll"` link follow Daymark's settings, not this one. Daymark 0.23.0's Blogroll block lists every active subscription even when its OPML setting is off.
+- A CI job that runs the Daymark tests against Daymark 0.23.0 with every outbound request blocked in process.
+
 ## [1.1.3] - 2026-11-16
 
 ### Added
