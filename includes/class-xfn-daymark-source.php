@@ -13,9 +13,10 @@
  *   so no XFN value is inferred from it.
  * - A selected person's Daymark rel=me URL is listed under "me" with
  *   rel="me", unless a curated rel=me link already has that exact URL.
- *   Saving the selection records the URL each person had at that moment;
- *   if they change it later, the link stays off the page until the site
- *   owner saves again.
+ *   The settings form posts the URL it showed beside each person, and a
+ *   save approves a URL only when that matches the person's current one.
+ *   A URL changed later, or between page load and save, stays off the
+ *   page until the site owner saves a page that showed it.
  *
  * Turning the source off renders the curated blogroll exactly as before and
  * keeps the selection for next time. Daymark's own Blogroll block, OPML file
@@ -96,8 +97,10 @@ final class XFN_Daymark_Source {
 	 * boolean `enabled` was sanitized once: on a first save, update_option()
 	 * sanitizes and then add_option() sanitizes the result again.
 	 *
-	 * Each selected person's current Daymark rel=me URL is recorded as the
-	 * approved one, so a URL changed after this save is not published.
+	 * A selected person's current Daymark rel=me URL is approved only when
+	 * the input carries that same URL: the one the form showed, or the one
+	 * an already-clean value recorded. Otherwise a form save keeps the
+	 * previous approval, and an already-clean value approves nothing.
 	 *
 	 * @param mixed $input Raw value.
 	 * @return array{enabled: bool, subscriptions: int[], identities: int[], identity_urls: array<int, string>}
@@ -111,11 +114,15 @@ final class XFN_Daymark_Source {
 		}
 
 		$identities    = self::sanitize_ids( $input['identities'] ?? [] );
+		$claimed       = is_array( $input['identity_urls'] ?? null ) ? $input['identity_urls'] : [];
+		$previous      = $from_form ? self::get_settings()['identity_urls'] : [];
 		$identity_urls = [];
 		foreach ( $identities as $user_id ) {
 			$url = self::rel_me_url( $user_id );
-			if ( '' !== $url ) {
+			if ( '' !== $url && ( $claimed[ $user_id ] ?? null ) === $url ) {
 				$identity_urls[ $user_id ] = $url;
+			} elseif ( isset( $previous[ $user_id ] ) ) {
+				$identity_urls[ $user_id ] = $previous[ $user_id ];
 			}
 		}
 
@@ -210,6 +217,33 @@ final class XFN_Daymark_Source {
 		foreach ( (array) $store->get_active() as $row ) {
 			if ( is_array( $row ) && isset( $row['id'] ) ) {
 				$rows[ (int) $row['id'] ] = $row;
+			}
+		}
+		return $rows;
+	}
+
+	/**
+	 * Selected subscriptions Daymark still has but doesn't mark active,
+	 * keyed by ID, so a save doesn't drop one that is failing for now.
+	 *
+	 * @param int[] $ids    Selected IDs.
+	 * @param array $active Active subscriptions keyed by ID.
+	 * @return array<int, array<string, mixed>>
+	 */
+	private static function inactive_selected( array $ids, array $active ): array {
+		$store = self::store();
+		if ( null === $store || ! method_exists( $store, 'get' ) ) {
+			return [];
+		}
+
+		$rows = [];
+		foreach ( $ids as $id ) {
+			if ( isset( $active[ $id ] ) ) {
+				continue;
+			}
+			$row = $store->get( $id );
+			if ( is_array( $row ) ) {
+				$rows[ $id ] = $row;
 			}
 		}
 		return $rows;
@@ -378,14 +412,21 @@ final class XFN_Daymark_Source {
 	}
 
 	/**
-	 * One checkbox per active subscription, labeled by title and host only.
+	 * One checkbox per active subscription, labeled by title and host only,
+	 * then any selected subscription Daymark doesn't mark active.
 	 */
 	public static function render_subscriptions_field(): void {
-		$selected = array_fill_keys( self::get_settings()['subscriptions'], true );
+		$ids      = self::get_settings()['subscriptions'];
+		$selected = array_fill_keys( $ids, true );
+		$active   = self::active_subscriptions();
+		$inactive = self::inactive_selected( $ids, $active );
 		?>
 		<fieldset>
 			<legend class="screen-reader-text"><?php esc_html_e( 'Subscriptions to publish', 'link-extension-for-xfn' ); ?></legend>
-			<?php foreach ( self::active_subscriptions() as $id => $row ) : ?>
+			<?php if ( empty( $active ) && empty( $inactive ) ) : ?>
+				<p><?php esc_html_e( 'No active Daymark subscriptions.', 'link-extension-for-xfn' ); ?></p>
+			<?php endif; ?>
+			<?php foreach ( $active + $inactive as $id => $row ) : ?>
 				<?php
 				$host  = wp_parse_url( (string) ( $row['site_url'] ?? '' ), PHP_URL_HOST );
 				$host  = is_string( $host ) ? $host : '';
@@ -395,6 +436,9 @@ final class XFN_Daymark_Source {
 				<label>
 					<input type="checkbox" name="<?php echo esc_attr( self::OPTION ); ?>[subscriptions][]" value="<?php echo esc_attr( (string) $id ); ?>" <?php checked( isset( $selected[ $id ] ) ); ?> />
 					<?php echo esc_html( $label ); ?>
+					<?php if ( isset( $inactive[ $id ] ) ) : ?>
+						<?php esc_html_e( '(not active in Daymark; kept selected and published again once Daymark marks it active)', 'link-extension-for-xfn' ); ?>
+					<?php endif; ?>
 				</label><br />
 			<?php endforeach; ?>
 		</fieldset>
@@ -402,7 +446,8 @@ final class XFN_Daymark_Source {
 	}
 
 	/**
-	 * One checkbox per user with a Daymark rel=me URL.
+	 * One checkbox per user with a Daymark rel=me URL, plus a hidden field
+	 * with the URL shown, so a save approves only what the owner saw.
 	 */
 	public static function render_identities_field(): void {
 		$settings = self::get_settings();
@@ -419,21 +464,27 @@ final class XFN_Daymark_Source {
 		?>
 		<fieldset>
 			<legend class="screen-reader-text"><?php esc_html_e( 'Identity links to publish', 'link-extension-for-xfn' ); ?></legend>
+			<?php $listed = 0; ?>
 			<?php foreach ( $users as $user ) : ?>
 				<?php
 				$url = self::rel_me_url( (int) $user->ID );
 				if ( '' === $url ) {
 					continue;
 				}
+				++$listed;
 				?>
+				<input type="hidden" name="<?php echo esc_attr( self::OPTION ); ?>[identity_urls][<?php echo esc_attr( (string) $user->ID ); ?>]" value="<?php echo esc_attr( $url ); ?>" />
 				<label>
 					<input type="checkbox" name="<?php echo esc_attr( self::OPTION ); ?>[identities][]" value="<?php echo esc_attr( (string) $user->ID ); ?>" <?php checked( isset( $selected[ (int) $user->ID ] ) ); ?> />
 					<?php echo esc_html( $user->display_name . ': ' . $url ); ?>
 					<?php if ( isset( $selected[ (int) $user->ID ] ) && ( $settings['identity_urls'][ (int) $user->ID ] ?? '' ) !== $url ) : ?>
-						<?php esc_html_e( '(changed since it was selected; save to publish the new URL)', 'link-extension-for-xfn' ); ?>
+						<?php esc_html_e( '(not yet approved; save this page to publish this URL)', 'link-extension-for-xfn' ); ?>
 					<?php endif; ?>
 				</label><br />
 			<?php endforeach; ?>
+			<?php if ( 0 === $listed ) : ?>
+				<p><?php esc_html_e( 'No user has a Daymark rel=me link.', 'link-extension-for-xfn' ); ?></p>
+			<?php endif; ?>
 		</fieldset>
 		<?php
 	}
