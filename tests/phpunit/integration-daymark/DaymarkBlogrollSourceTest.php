@@ -229,13 +229,19 @@ class DaymarkBlogrollSourceTest extends WP_UnitTestCase {
 	}
 
 	public function test_domain_grouping_lists_selected_subscription_without_pills(): void {
+		$this->select( [ 'alpha' ], [ 'owner' ], false );
+		[ $off_html ] = $this->render( '<!-- wp:xfn/blogroll {"groupBy":"domain"} /-->' );
+
 		$this->select( [ 'alpha' ], [ 'owner' ] );
 		[ $html, $anchors ] = $this->render( '<!-- wp:xfn/blogroll {"groupBy":"domain"} /-->' );
 
 		$this->assertSame( 1, $this->count_anchor( $anchors, 'https://alpha.example/', 'friend met' ) );
 		$this->assertSame( 1, $this->count_anchor( $anchors, 'https://alpha.example/', null ) );
 		$this->assertSame( 1, $this->count_anchor( $anchors, 'https://social.example/@owner', 'me' ) );
-		$this->assertSame( 1, substr_count( $html, 'xfn-pill-friend' ), 'only the curated entry carries pills' );
+		// Pills print in the domain list and in each rel-bearing anchor's tooltip; the subscription adds neither.
+		$this->assertGreaterThan( 0, substr_count( $off_html, 'xfn-pill-friend' ), 'the curated entry rendered pills' );
+		$this->assertSame( substr_count( $off_html, 'xfn-pill-friend' ), substr_count( $html, 'xfn-pill-friend' ) );
+		$this->assertSame( substr_count( $off_html, 'xfn-pill-met' ), substr_count( $html, 'xfn-pill-met' ) );
 		$this->assertStringNotContainsString( 'bravo.example', $html );
 		$this->assert_no_outbound();
 	}
