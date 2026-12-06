@@ -1,0 +1,16 @@
+<?xml version="1.0"?>
+<phpunit
+	bootstrap="tests/phpunit/bootstrap-daymark.php"
+	backupGlobals="false"
+	colors="true"
+	beStrictAboutTestsThatDoNotTestAnything="true"
+	>
+	<testsuites>
+		<testsuite name="integration-daymark">
+			<directory suffix="Test.php">./tests/phpunit/integration-daymark</directory>
+		</testsuite>
+	</testsuites>
+	<php>
+		<const name="PHPUNIT_RUNNING" value="1"/>
+	</php>
+</phpunit>
