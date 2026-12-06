@@ -13,6 +13,9 @@
  *   so no XFN value is inferred from it.
  * - A selected person's Daymark rel=me URL is listed under "me" with
  *   rel="me", unless a curated rel=me link already has that exact URL.
+ *   Saving the selection records the URL each person had at that moment;
+ *   if they change it later, the link stays off the page until the site
+ *   owner saves again.
  *
  * Turning the source off renders the curated blogroll exactly as before and
  * keeps the selection for next time. Daymark's own Blogroll block, OPML file
@@ -73,13 +76,14 @@ final class XFN_Daymark_Source {
 	/**
 	 * The choice before anyone saves one: off, nothing selected.
 	 *
-	 * @return array{enabled: bool, subscriptions: int[], identities: int[]}
+	 * @return array{enabled: bool, subscriptions: int[], identities: int[], identity_urls: array<int, string>}
 	 */
 	public static function defaults(): array {
 		return [
 			'enabled'       => false,
 			'subscriptions' => [],
 			'identities'    => [],
+			'identity_urls' => [],
 		];
 	}
 
@@ -92,8 +96,11 @@ final class XFN_Daymark_Source {
 	 * boolean `enabled` was sanitized once: on a first save, update_option()
 	 * sanitizes and then add_option() sanitizes the result again.
 	 *
+	 * Each selected person's current Daymark rel=me URL is recorded as the
+	 * approved one, so a URL changed after this save is not published.
+	 *
 	 * @param mixed $input Raw value.
-	 * @return array{enabled: bool, subscriptions: int[], identities: int[]}
+	 * @return array{enabled: bool, subscriptions: int[], identities: int[], identity_urls: array<int, string>}
 	 */
 	public static function sanitize( $input ): array {
 		$from_form     = is_array( $input ) && isset( $input['present'] );
@@ -103,10 +110,20 @@ final class XFN_Daymark_Source {
 			return self::get_settings();
 		}
 
+		$identities    = self::sanitize_ids( $input['identities'] ?? [] );
+		$identity_urls = [];
+		foreach ( $identities as $user_id ) {
+			$url = self::rel_me_url( $user_id );
+			if ( '' !== $url ) {
+				$identity_urls[ $user_id ] = $url;
+			}
+		}
+
 		return [
 			'enabled'       => ! empty( $input['enabled'] ),
 			'subscriptions' => self::sanitize_ids( $input['subscriptions'] ?? [] ),
-			'identities'    => self::sanitize_ids( $input['identities'] ?? [] ),
+			'identities'    => $identities,
+			'identity_urls' => $identity_urls,
 		];
 	}
 
@@ -132,16 +149,26 @@ final class XFN_Daymark_Source {
 	/**
 	 * The stored choice, normalized.
 	 *
-	 * @return array{enabled: bool, subscriptions: int[], identities: int[]}
+	 * @return array{enabled: bool, subscriptions: int[], identities: int[], identity_urls: array<int, string>}
 	 */
 	public static function get_settings(): array {
 		$stored = get_option( self::OPTION, [] );
 		$stored = is_array( $stored ) ? $stored : [];
 
+		$identities    = self::sanitize_ids( $stored['identities'] ?? [] );
+		$stored_urls   = is_array( $stored['identity_urls'] ?? null ) ? $stored['identity_urls'] : [];
+		$identity_urls = [];
+		foreach ( $identities as $user_id ) {
+			if ( isset( $stored_urls[ $user_id ] ) && is_string( $stored_urls[ $user_id ] ) && '' !== $stored_urls[ $user_id ] ) {
+				$identity_urls[ $user_id ] = $stored_urls[ $user_id ];
+			}
+		}
+
 		return [
 			'enabled'       => ! empty( $stored['enabled'] ),
 			'subscriptions' => self::sanitize_ids( $stored['subscriptions'] ?? [] ),
-			'identities'    => self::sanitize_ids( $stored['identities'] ?? [] ),
+			'identities'    => $identities,
+			'identity_urls' => $identity_urls,
 		];
 	}
 
@@ -255,7 +282,8 @@ final class XFN_Daymark_Source {
 	}
 
 	/**
-	 * Selected people's Daymark rel=me URLs, once each.
+	 * Selected people's Daymark rel=me URLs, once each, while each still
+	 * matches the URL recorded when the selection was saved.
 	 *
 	 * @param string[] $exclude URLs already listed as rel=me, compared exactly.
 	 * @return array<int, array{url: string, rels: string[]}>
@@ -269,10 +297,11 @@ final class XFN_Daymark_Source {
 		$seen    = array_fill_keys( $exclude, true );
 		$entries = [];
 		foreach ( $settings['identities'] as $user_id ) {
-			if ( ! get_userdata( $user_id ) ) {
+			$current = self::rel_me_url( $user_id );
+			if ( ! get_userdata( $user_id ) || '' === $current || ( $settings['identity_urls'][ $user_id ] ?? '' ) !== $current ) {
 				continue;
 			}
-			$url = self::public_url( self::rel_me_url( $user_id ) );
+			$url = self::public_url( $current );
 			if ( '' === $url || isset( $seen[ $url ] ) ) {
 				continue;
 			}
@@ -376,7 +405,8 @@ final class XFN_Daymark_Source {
 	 * One checkbox per user with a Daymark rel=me URL.
 	 */
 	public static function render_identities_field(): void {
-		$selected = array_fill_keys( self::get_settings()['identities'], true );
+		$settings = self::get_settings();
+		$selected = array_fill_keys( $settings['identities'], true );
 		$key      = defined( 'Daymark_Microformats::REL_ME_META_KEY' ) ? (string) constant( 'Daymark_Microformats::REL_ME_META_KEY' ) : self::REL_ME_META_KEY;
 		$users    = get_users(
 			[
@@ -399,6 +429,9 @@ final class XFN_Daymark_Source {
 				<label>
 					<input type="checkbox" name="<?php echo esc_attr( self::OPTION ); ?>[identities][]" value="<?php echo esc_attr( (string) $user->ID ); ?>" <?php checked( isset( $selected[ (int) $user->ID ] ) ); ?> />
 					<?php echo esc_html( $user->display_name . ': ' . $url ); ?>
+					<?php if ( isset( $selected[ (int) $user->ID ] ) && ( $settings['identity_urls'][ (int) $user->ID ] ?? '' ) !== $url ) : ?>
+						<?php esc_html_e( '(changed since it was selected; save to publish the new URL)', 'link-extension-for-xfn' ); ?>
+					<?php endif; ?>
 				</label><br />
 			<?php endforeach; ?>
 		</fieldset>
