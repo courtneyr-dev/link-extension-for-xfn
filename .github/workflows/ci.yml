@@ -182,7 +182,7 @@ jobs:
           WP_TESTS_DIR: /tmp/wordpress-tests-lib
           XFN_TESTS_DAYMARK_FILE: ${{ github.workspace }}/daymark/daymark.php
 
-      - name: Confirm all 8 Daymark tests ran
+      - name: Confirm all 12 Daymark tests ran
         run: |
           python3 - "$RUNNER_TEMP/junit-daymark.xml" <<'PY'
           import sys
@@ -191,7 +191,7 @@ jobs:
           suite = ET.parse(sys.argv[1]).getroot().find('testsuite')
           ran = int(suite.get('tests')) - int(suite.get('skipped'))
           print(f'{ran} Daymark tests ran')
-          sys.exit(0 if ran == 8 else 1)
+          sys.exit(0 if ran == 12 else 1)
           PY
 
   security:

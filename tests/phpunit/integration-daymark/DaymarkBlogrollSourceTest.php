@@ -140,7 +140,15 @@ class DaymarkBlogrollSourceTest extends WP_UnitTestCase {
 		);
 	}
 
+	/**
+	 * Save a selection the way a form loaded just now would post it, with
+	 * each listed person's current URL as the one shown.
+	 */
 	private function select( array $sub_keys, array $user_keys, bool $enabled = true ): void {
+		$shown = [];
+		foreach ( $this->users as $user_id ) {
+			$shown[ (string) $user_id ] = (string) get_user_meta( $user_id, Daymark_Microformats::REL_ME_META_KEY, true );
+		}
 		update_option(
 			self::OPTION,
 			[
@@ -148,8 +156,47 @@ class DaymarkBlogrollSourceTest extends WP_UnitTestCase {
 				'enabled'       => $enabled ? '1' : '',
 				'subscriptions' => array_map( fn( $k ) => (string) $this->subs[ $k ], $sub_keys ),
 				'identities'    => array_map( fn( $k ) => (string) $this->users[ $k ], $user_keys ),
+				'identity_urls' => $shown,
 			]
 		);
+	}
+
+	/**
+	 * Render the settings sections as the administrator sees them.
+	 */
+	private function settings_html(): string {
+		require_once ABSPATH . 'wp-admin/includes/plugin.php';
+		require_once ABSPATH . 'wp-admin/includes/template.php';
+		wp_set_current_user( $this->users['owner'] );
+		XFN_Link_Extension::get_instance()->register_settings();
+
+		ob_start();
+		do_settings_sections( 'xfn-link-extension' );
+		return (string) ob_get_clean();
+	}
+
+	/**
+	 * What a browser would post for this option from the rendered form:
+	 * hidden inputs and checked checkboxes, nothing else.
+	 *
+	 * @param string $html Settings HTML.
+	 * @return array<string, mixed>
+	 */
+	private static function form_post( string $html ): array {
+		$pairs = [];
+		$p     = new WP_HTML_Tag_Processor( $html );
+		while ( $p->next_tag( 'input' ) ) {
+			$name = (string) $p->get_attribute( 'name' );
+			$type = strtolower( (string) $p->get_attribute( 'type' ) );
+			if ( 0 !== strpos( $name, self::OPTION . '[' ) ) {
+				continue;
+			}
+			if ( 'hidden' === $type || ( 'checkbox' === $type && null !== $p->get_attribute( 'checked' ) ) ) {
+				$pairs[] = rawurlencode( $name ) . '=' . rawurlencode( (string) $p->get_attribute( 'value' ) );
+			}
+		}
+		parse_str( implode( '&', $pairs ), $post );
+		return is_array( $post[ self::OPTION ] ?? null ) ? $post[ self::OPTION ] : [];
 	}
 
 	private function head(): string {
@@ -332,14 +379,7 @@ class DaymarkBlogrollSourceTest extends WP_UnitTestCase {
 	}
 
 	public function test_settings_offer_active_subscriptions_and_identity_links_to_an_administrator(): void {
-		require_once ABSPATH . 'wp-admin/includes/plugin.php';
-		require_once ABSPATH . 'wp-admin/includes/template.php';
-		wp_set_current_user( $this->users['owner'] );
-		XFN_Link_Extension::get_instance()->register_settings();
-
-		ob_start();
-		do_settings_sections( 'xfn-link-extension' );
-		$html = (string) ob_get_clean();
+		$html = $this->settings_html();
 
 		$this->assertMatchesRegularExpression( '#<h2[^>]*>Daymark sources</h2>#', $html );
 		$this->assertStringContainsString( 'name="lexfn_daymark_source[present]"', $html );
@@ -351,6 +391,112 @@ class DaymarkBlogrollSourceTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( 'https://social.example/@owner', $html );
 		$this->assertSame( 2, substr_count( $html, '<fieldset' ), 'one fieldset each for subscriptions and identity links' );
 		$this->assertSame( 2, substr_count( $html, '<legend' ) );
+		$this->assert_no_outbound();
+	}
+
+	public function test_a_save_approves_only_the_identity_url_the_owner_saw(): void {
+		$owner = $this->users['owner'];
+
+		// The owner loads the page while the URL is A and ticks the person.
+		$form                 = self::form_post( $this->settings_html() );
+		$form['enabled']      = '1';
+		$form['identities'][] = (string) $owner;
+		$this->assertSame( 'https://social.example/@owner', $form['identity_urls'][ $owner ] ?? null, 'the form posts the URL it showed' );
+
+		// The person changes the URL to B before the owner saves.
+		update_user_meta( $owner, Daymark_Microformats::REL_ME_META_KEY, 'https://social.example/@swapped' );
+		update_option( self::OPTION, $form );
+
+		[ $html ] = $this->render( '<!-- wp:xfn/blogroll /-->' );
+		$this->assertStringNotContainsString( 'https://social.example/@swapped', $html, 'a URL the owner never saw is not published' );
+		$this->assertSame( [ $owner ], get_option( self::OPTION )['identities'], 'the person stays selected' );
+		$this->assertSame( [], get_option( self::OPTION )['identity_urls'], 'nothing is approved' );
+
+		// The reloaded page shows B as waiting for approval; saving that page approves it.
+		$page = $this->settings_html();
+		$this->assertStringContainsString( 'https://social.example/@swapped', $page );
+		$this->assertStringContainsString( 'not yet approved', $page );
+		update_option( self::OPTION, self::form_post( $page ) );
+		[ , $anchors ] = $this->render( '<!-- wp:xfn/blogroll /-->' );
+		$this->assertSame( 1, $this->count_anchor( $anchors, 'https://social.example/@swapped', 'me' ), 'saving the page that showed B approves B' );
+		$this->assert_no_outbound();
+	}
+
+	public function test_an_unrelated_save_or_a_programmatic_update_does_not_approve_an_unseen_url(): void {
+		$owner = $this->users['owner'];
+		$this->select( [], [ 'owner' ] );
+		$form = self::form_post( $this->settings_html() );
+
+		update_user_meta( $owner, Daymark_Microformats::REL_ME_META_KEY, 'https://social.example/@swapped' );
+
+		// Saving the same form, loaded before the change, for another setting.
+		update_option( self::OPTION, $form );
+		[ $html ] = $this->render( '<!-- wp:xfn/blogroll /-->' );
+		$this->assertStringNotContainsString( 'https://social.example/@swapped', $html, 'a form loaded before the change does not approve it' );
+		$this->assertSame( [ $owner => 'https://social.example/@owner' ], get_option( self::OPTION )['identity_urls'], 'the earlier approval is kept, not replaced' );
+
+		// A programmatic write, with no URL or with the old one, approves nothing new.
+		update_option(
+			self::OPTION,
+			[
+				'enabled'       => true,
+				'subscriptions' => [],
+				'identities'    => [ $owner ],
+			]
+		);
+		$this->assertSame( [], get_option( self::OPTION )['identity_urls'], 'update_option without a URL approves nothing' );
+		update_option(
+			self::OPTION,
+			[
+				'enabled'       => true,
+				'subscriptions' => [],
+				'identities'    => [ $owner ],
+				'identity_urls' => [ $owner => 'https://social.example/@owner' ],
+			]
+		);
+		$this->assertSame( [], get_option( self::OPTION )['identity_urls'], 'update_option with a stale URL approves nothing' );
+
+		[ $html ] = $this->render( '<!-- wp:xfn/blogroll /-->' );
+		$this->assertStringNotContainsString( 'social.example', $html );
+		$this->assert_no_outbound();
+	}
+
+	public function test_a_selected_subscription_daymark_marks_failing_stays_selected(): void {
+		$store = Daymark_Plugin::instance()->subscriptions;
+		$store->update( $this->subs['charlie'], [ 'status' => 'active' ] );
+		$this->select( [ 'alpha', 'charlie' ], [] );
+
+		// Daymark marks Charlie as failing; the owner saves the page for another reason.
+		$store->update( $this->subs['charlie'], [ 'status' => 'error' ] );
+		$page = $this->settings_html();
+		$this->assertStringContainsString( 'charlie.example', $page, 'the selected failing subscription is listed' );
+		$this->assertStringContainsString( 'not active in Daymark', $page );
+		update_option( self::OPTION, self::form_post( $page ) );
+		$this->assertSame( [ $this->subs['alpha'], $this->subs['charlie'] ], get_option( self::OPTION )['subscriptions'], 'the save keeps it selected' );
+
+		[ $html ] = $this->render( '<!-- wp:xfn/blogroll /-->' );
+		$this->assertStringNotContainsString( 'charlie.example', $html, 'not published while failing' );
+
+		// Daymark recovers it; it is published again with no XFN rel.
+		$store->update( $this->subs['charlie'], [ 'status' => 'active' ] );
+		[ , $anchors ] = $this->render( '<!-- wp:xfn/blogroll /-->' );
+		$this->assertSame( 1, $this->count_anchor( $anchors, 'https://charlie.example/', null ) );
+		$this->assert_no_outbound();
+	}
+
+	public function test_empty_lists_say_there_is_nothing_to_select(): void {
+		$store = Daymark_Plugin::instance()->subscriptions;
+		foreach ( $this->subs as $id ) {
+			$store->delete( $id );
+		}
+		foreach ( $this->users as $user_id ) {
+			delete_user_meta( $user_id, Daymark_Microformats::REL_ME_META_KEY );
+		}
+
+		$html = $this->settings_html();
+		$this->assertStringContainsString( 'No active Daymark subscriptions.', $html );
+		$this->assertStringContainsString( 'No user has a Daymark rel=me link.', $html );
+		$this->assertSame( 2, substr_count( $html, '<fieldset' ) );
 		$this->assert_no_outbound();
 	}
 }
