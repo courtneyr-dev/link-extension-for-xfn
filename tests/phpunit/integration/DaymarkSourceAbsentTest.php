@@ -86,13 +86,29 @@ class DaymarkSourceAbsentTest extends WP_UnitTestCase {
 		);
 	}
 
+	/**
+	 * Render the block with xfn-tooltip-N IDs renumbered by first appearance,
+	 * since the IDs count up across renders.
+	 */
+	private function render_blogroll(): string {
+		$map = [];
+		return (string) preg_replace_callback(
+			'/xfn-tooltip-(\d+)/',
+			static function ( array $m ) use ( &$map ): string {
+				$map[ $m[1] ] ??= count( $map ) + 1;
+				return 'xfn-tooltip-' . $map[ $m[1] ];
+			},
+			do_blocks( '<!-- wp:xfn/blogroll /-->' )
+		);
+	}
+
 	public function test_a_stored_choice_changes_nothing_while_daymark_is_absent(): void {
-		$curated = do_blocks( '<!-- wp:xfn/blogroll /-->' );
+		$curated = $this->render_blogroll();
 		$this->assertStringContainsString( 'https://friend.example/', $curated, 'the curated blogroll rendered' );
 
 		update_option( self::OPTION, [ 'present' => '1', 'enabled' => '1', 'subscriptions' => [ '1', '2' ], 'identities' => [ '1' ] ] );
 
-		$this->assertSame( $curated, do_blocks( '<!-- wp:xfn/blogroll /-->' ) );
+		$this->assertSame( $curated, $this->render_blogroll() );
 	}
 
 	public function test_settings_screen_has_no_daymark_section_while_daymark_is_absent(): void {

@@ -98,7 +98,8 @@ class DaymarkBlogrollSourceTest extends WP_UnitTestCase {
 	 * @return array{0: string, 1: array<int, array{0: string, 1: ?string}>}
 	 */
 	private function render( string $markup ): array {
-		$html    = do_blocks( $markup );
+		// Tooltip IDs count up per render; number them from the render's own order.
+		$html    = self::stable_ids( do_blocks( $markup ) );
 		$anchors = [];
 		$p       = new WP_HTML_Tag_Processor( $html );
 		while ( $p->next_tag( 'a' ) ) {
@@ -106,6 +107,23 @@ class DaymarkBlogrollSourceTest extends WP_UnitTestCase {
 			$anchors[] = [ (string) $p->get_attribute( 'href' ), is_string( $rel ) ? $rel : null ];
 		}
 		return [ $html, $anchors ];
+	}
+
+	/**
+	 * Renumber xfn-tooltip-N IDs by first appearance so two renders compare.
+	 *
+	 * @param string $html Rendered HTML.
+	 */
+	private static function stable_ids( string $html ): string {
+		$map = [];
+		return (string) preg_replace_callback(
+			'/xfn-tooltip-(\d+)/',
+			static function ( array $m ) use ( &$map ): string {
+				$map[ $m[1] ] ??= count( $map ) + 1;
+				return 'xfn-tooltip-' . $map[ $m[1] ];
+			},
+			$html
+		);
 	}
 
 	/**
