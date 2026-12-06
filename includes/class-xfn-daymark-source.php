@@ -298,7 +298,7 @@ final class XFN_Daymark_Source {
 		$entries = [];
 		foreach ( $settings['identities'] as $user_id ) {
 			$current = self::rel_me_url( $user_id );
-			if ( ! get_userdata( $user_id ) || '' === $current ) {
+			if ( ! get_userdata( $user_id ) || '' === $current || ( $settings['identity_urls'][ $user_id ] ?? '' ) !== $current ) {
 				continue;
 			}
 			$url = self::public_url( $current );
