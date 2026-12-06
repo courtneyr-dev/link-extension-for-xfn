@@ -88,13 +88,18 @@ final class XFN_Daymark_Source {
 	 *
 	 * The settings form always posts `present` with the Daymark section. A
 	 * save without it (the form rendered while Daymark was inactive) keeps
-	 * the stored choice rather than clearing it.
+	 * the stored choice rather than clearing it. A value that already has a
+	 * boolean `enabled` was sanitized once: on a first save, update_option()
+	 * sanitizes and then add_option() sanitizes the result again.
 	 *
 	 * @param mixed $input Raw value.
 	 * @return array{enabled: bool, subscriptions: int[], identities: int[]}
 	 */
 	public static function sanitize( $input ): array {
-		if ( ! is_array( $input ) || ! isset( $input['present'] ) ) {
+		$from_form     = is_array( $input ) && isset( $input['present'] );
+		$already_clean = is_array( $input ) && ! $from_form && isset( $input['enabled'] ) && is_bool( $input['enabled'] );
+
+		if ( ! $from_form && ! $already_clean ) {
 			return self::get_settings();
 		}
 
