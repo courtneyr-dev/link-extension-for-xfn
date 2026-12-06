@@ -30,6 +30,7 @@
 /bin
 /phpunit.xml
 /phpunit.xml.dist
+/phpunit-daymark.xml.dist
 /playwright.config.js
 /.phpunit.cache
 /.phpunit.result.cache

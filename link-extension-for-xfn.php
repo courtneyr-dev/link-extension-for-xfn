@@ -77,7 +77,9 @@ class XFN_Link_Extension {
 		require_once XFN_LINK_EXTENSION_PLUGIN_PATH . 'includes/class-xfn-interactivity.php';
 		require_once XFN_LINK_EXTENSION_PLUGIN_PATH . 'includes/class-xfn-block-registrar.php';
 		require_once XFN_LINK_EXTENSION_PLUGIN_PATH . 'includes/class-xfn-outpost-adapter.php';
+		require_once XFN_LINK_EXTENSION_PLUGIN_PATH . 'includes/class-xfn-daymark-source.php';
 		XFN_Content_Scanner::register_hooks();
+		XFN_Daymark_Source::init();
 
 		// Initialize meta mirror and its Outpost consumer.
 		if ( XFN_Feature_Flags::has_meta_mirror() ) {
@@ -160,6 +162,8 @@ class XFN_Link_Extension {
 			'xfn-link-extension',
 			'xfn_interface_settings'
 		);
+
+		XFN_Daymark_Source::add_settings_fields();
 	}
 
 	/**
