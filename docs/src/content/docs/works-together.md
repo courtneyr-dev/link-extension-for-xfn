@@ -37,7 +37,7 @@ The full IndieWeb stack active on one site: the suite plus the IndieAuth, Microp
 | You played with a friend | **Friend** (or **Acquaintance**, **Contact**) plus **Met** |
 | Another blogger keeps a play log | **Contact**, **Acquaintance** or **Friend** |
 | A link goes to your own play log on another site | **Me**, on its own |
-| You know a game designer or RPG creator | **Contact**, **Acquaintance**, **Met**, **Colleague** or **Muse** |
+| You know a game designer or RPG creator | **Contact**, **Acquaintance**, **Met** or **Colleague**; **Muse** fits a designer who inspires you, and the picker files it under **Romantic** |
 | Someone is in your local game group | **Acquaintance** or **Contact** plus **Met**, or **Neighbor** |
 
 XFN has no designer, creator, player or owner value. Who played, who owns a copy and who made a game live in Post Kinds' game fields, which this plugin never reads or writes.
@@ -50,4 +50,4 @@ A link gets XFN values only when you pick them. A game's page, a publisher's sit
 
 Nothing in this plugin changes. Your relationships stay in each link's `rel` attribute and in the post's `_xfn_relationships` meta, so deactivating or deleting Games Collector leaves them as they are and leaves nothing to clean up.
 
-When the Blogroll, Relationship Badge and Relationship Directory blocks collect tagged links from your content, they read only published, unprotected, publicly viewable posts and pages. A `gc_game` record isn't one of those, so it can't appear there. The tests prove this rule for pages; for `gc_game` it follows from the same post type and visibility check, without a test of its own.
+When the Blogroll, Relationship Badge and Relationship Directory blocks collect tagged links from your content, they read only published, unprotected, publicly viewable posts and pages. The scanner's query selects only the `post` and `page` types (`includes/class-xfn-content-scanner.php`, lines 191–198), so a `gc_game` record can't appear there. That's a fact of the query; no test uses a `gc_game` record.
