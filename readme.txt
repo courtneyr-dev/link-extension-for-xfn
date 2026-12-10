@@ -3,7 +3,7 @@
 Contributors:      courane01
 Tags:              xfn, links, relationships, accessibility, gutenberg
 Tested up to:      7.2
-Stable tag:        1.1.3
+Stable tag:        1.2.0
 License:           GPLv2 or later
 License URI:       https://www.gnu.org/licenses/gpl-2.0.html
 Requires at least: 6.9
@@ -335,6 +335,11 @@ Frontend relationship tooltips require WordPress 7.0 or later. On WordPress 6.9 
 
 ## Changelog
 
+= 1.2.0 =
+* Added: Optional Daymark sources in Settings > Link Extension for XFN to include selected Daymark subscriptions and rel=me profile links in the XFN Blogroll block (off by default).
+* Added: Games Collector documentation on the Works together page.
+* Tested with WordPress 7.2.
+
 = 1.1.3 =
 * New: the XFN Blogroll and Relationship Badge blocks have two block styles, Pills (default, the existing look) and Plain labels (relationships as plain text). A Blogroll grouped by relationship prints no pills, so it looks the same in both styles.
 * New: pill colors are CSS custom properties (`--xfn-pill-bg`, `--xfn-pill-border`, `--xfn-pill-color`) with the same default values. Each relationship class sets them on the pill, so a theme overrides them from a selector such as `.wp-block-xfn-blogroll .xfn-pill`.
@@ -453,6 +458,9 @@ Full user documentation — installation, settings, common tasks, blocks, troubl
 *Testing on a disposable site:* Use the [XFN relationship test cases](https://github.com/courtneyr-dev/indieweb-test-data/tree/main/cases/xfn) to import synthetic examples.
 
 == Upgrade Notice ==
+
+= 1.2.0 =
+Adds optional Daymark blogroll and rel=me sources (off by default), Games Collector compatibility documentation, and WordPress 7.2 support.
 
 = 1.1.3 =
 Links from password-protected, private, draft and scheduled posts no longer appear in the XFN blocks or abilities. Adds Pills and Plain labels block styles and fixes the Relationship Badge alignment.
