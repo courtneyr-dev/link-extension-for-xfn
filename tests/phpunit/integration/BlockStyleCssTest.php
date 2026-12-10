@@ -18,7 +18,7 @@ class BlockStyleCssTest extends TestCase {
 		$registered = wp_styles()->registered;
 
 		$this->assertArrayHasKey( $handle, $registered );
-		$this->assertSame( '1.1.3', $registered[ $handle ]->ver );
+		$this->assertSame( XFN_LINK_EXTENSION_VERSION, $registered[ $handle ]->ver );
 	}
 
 	public function block_style_handles(): array {
