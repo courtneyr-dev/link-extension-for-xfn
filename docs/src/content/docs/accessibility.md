@@ -19,6 +19,8 @@ Note: tooltips are gated to WordPress 7.0 or later by a feature flag. On WordPre
 
 ## Relationship Directory block
 
+The editor preview disables the directory controls. On the published page, **All** starts with `aria-pressed="true"` and each relationship filter starts with `aria-pressed="false"`. Without JavaScript, visitors can still follow the listed links. Search and filtering require JavaScript.
+
 The directory's interactive controls use native semantics: the search field is an `<input type="search">`, the relationship filters are real `<button>` elements, and the results list is a `<ul>` with `role="list"`. Filtering hides non-matching items via the `hidden` attribute rather than visual-only tricks.
 
 ## What testing exists in the repo
