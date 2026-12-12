@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The Relationship Directory shows a read-only preview in the block editor. Change the search, filter and link limit settings in the sidebar.
+
+### Fixed
+
+- The Relationship Directory marks All as pressed before the page scripts load.
+
 ## [1.2.0] - 2026-12-10
 
 ### Added
