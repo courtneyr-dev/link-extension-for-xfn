@@ -6,7 +6,8 @@
 
 import { __ } from "@wordpress/i18n";
 import { useBlockProps, InspectorControls } from "@wordpress/block-editor";
-import { PanelBody, ToggleControl, RangeControl } from "@wordpress/components";
+import { Disabled, PanelBody, ToggleControl, RangeControl } from "@wordpress/components";
+import ServerSideRender from "@wordpress/server-side-render";
 
 export default function Edit({ attributes, setAttributes }) {
   const { showSearch, showFilters, limit } = attributes;
@@ -37,14 +38,13 @@ export default function Edit({ attributes, setAttributes }) {
         </PanelBody>
       </InspectorControls>
       <div {...blockProps}>
-        <div className="xfn-directory__placeholder">
-          <p>
-            {__(
-              "Relationship Directory — displays an interactive, filterable list of all XFN relationships on the frontend.",
-              "link-extension-for-xfn",
-            )}
-          </p>
-        </div>
+        <Disabled>
+          <ServerSideRender
+            block="xfn/relationship-directory"
+            attributes={attributes}
+            skipBlockSupportAttributes
+          />
+        </Disabled>
       </div>
     </>
   );
