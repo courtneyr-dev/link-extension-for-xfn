@@ -75,18 +75,20 @@ The badge combines every relationship assigned to that URL across your published
 
 ## Add a site-wide relationship directory
 
-The **Relationship Directory** block renders a searchable, filterable list of every XFN-tagged link on your site.
+The **Relationship Directory** block lists XFN links from published, publicly viewable posts and pages without passwords. The editor shows a read-only preview.
 
 1. Add the **Relationship Directory** block (it supports wide and full alignment).
 2. In the block sidebar, set:
    - **Show search** — a search box for filtering the list (default on).
    - **Show filters** — one filter button per relationship type in use, plus "All" (default on).
-   - **Limit** — maximum number of links (default 50).
-3. Publish.
+   - **Maximum links** — choose 5 to 200 links. The default is 50. Search and filters apply only to those links.
+3. Open the page preview in a new tab to try the controls before publishing.
 
 ![Relationship Directory block with a search box, relationship filter buttons, and a filtered list of links](../../assets/screenshots/frontend-relationship-directory.png)
 
-Each entry shows the URL, which post it came from, and its relationship pills. Visitors can type in the search box or click a relationship pill to narrow the list. Like the other blocks, it reads from a scan of published posts and pages cached for about 5 minutes — so it needs existing XFN-tagged links to show anything.
+Search for a URL, a source post title, or a relationship. Choose a relationship such as **friend** to narrow the results. **All** clears the relationship filter and keeps your search text. Clear the search box too to see the full list.
+
+The plugin caches its scan for up to five minutes. If the directory is empty, check that at least one public post or page contains an XFN link.
 
 ## Confirm relationships on the frontend
 
