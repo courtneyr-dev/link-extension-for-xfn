@@ -110,7 +110,8 @@ $lexfn_wrapper_attrs = get_block_wrapper_attributes(
 		<div class="xfn-directory__filters xfn-pills">
 			<button
 				type="button"
-				class="xfn-pill xfn-directory__filter-btn"
+				class="xfn-pill xfn-directory__filter-btn xfn-pill--active"
+				aria-pressed="true"
 				data-wp-on--click="actions.clearFilter"
 				data-wp-class--xfn-pill--active="!context.activeFilter"
 				data-wp-bind--aria-pressed="!context.activeFilter"
@@ -122,6 +123,7 @@ $lexfn_wrapper_attrs = get_block_wrapper_attributes(
 					type="button"
 					class="xfn-pill xfn-pill-<?php echo esc_attr( $lexfn_rel ); ?> xfn-directory__filter-btn"
 					data-wp-context='<?php echo esc_attr( wp_json_encode( [ 'filterRel' => $lexfn_rel ] ) ); ?>'
+					aria-pressed="false"
 					data-wp-on--click="actions.toggleFilter"
 					data-wp-class--xfn-pill--active="state.isActiveFilter"
 					data-wp-bind--aria-pressed="state.isActiveFilter"
