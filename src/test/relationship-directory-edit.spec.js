@@ -8,6 +8,9 @@ jest.mock( '@wordpress/block-editor', () => ( {
 } ), { virtual: true } );
 
 jest.mock( '@wordpress/components', () => ( {
+	PanelBody: () => null,
+	ToggleControl: () => null,
+	RangeControl: () => null,
 	Disabled: ( { children } ) => <div data-testid="disabled-preview">{ children }</div>,
 } ) );
 
