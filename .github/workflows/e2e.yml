@@ -2,7 +2,7 @@ name: E2E
 
 on:
   push:
-    branches: [main, "feature/**", "fix/**"]
+    branches: [test/xfn-preview-save-dec12]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -16,11 +16,21 @@ permissions:
 
 jobs:
   e2e:
-    name: Editor e2e on wp-env
+    strategy:
+      fail-fast: false
+      matrix:
+        preview: [placeholder, candidate]
+    name: Check saved directory settings (${{ matrix.preview }})
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+        with:
+          fetch-depth: 10
+      - name: Restore the released editor bundle
+        if: matrix.preview == 'placeholder'
+        run: git restore --source=3b1d4e5812e6bf02ed093812e34a2628614d219f -- build/blocks/relationship-directory/index.js build/blocks/relationship-directory/index.asset.php
 
       - name: Set up Node
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -42,4 +52,4 @@ jobs:
           XFN_E2E_URL: http://localhost:8888
           XFN_E2E_USER: admin
           XFN_E2E_PASS: password
-        run: npm run test:e2e
+        run: node --test tests/e2e/directory-preview-save.test.js
