@@ -485,4 +485,4 @@ Documentation and screenshots only. Sites coming from 1.0.x also get 1.1.1, whic
 4. XFN Relationships sidebar panel for block-level links like Buttons, with radio and checkbox groups and selected relationship pills
 5. XFN Blogroll block grouping every tagged link on the site under relationship headings with counts
 6. Relationship Badge block showing one URL with its XFN relationship pills
-7. Relationship Directory block with a search box, relationship filter buttons, and a filtered list of links
+7. The Relationship Directory with the friend filter selected. Only the links for Alex and Sam appear.
