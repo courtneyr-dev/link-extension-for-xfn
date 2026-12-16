@@ -37,6 +37,23 @@ class RelationshipDirectoryRenderTest extends WP_UnitTestCase {
 		$this->assertNotSame( $three['key'], $one['key'] );
 	}
 
+	public function test_directory_preview_selects_only_all_before_scripts_run(): void {
+		$tags = new WP_HTML_Tag_Processor( $this->render( 3 ) );
+		$this->assertTrue( $tags->next_tag( array( 'class_name' => 'xfn-directory__filter-btn' ) ) );
+		$this->assertSame( 'actions.clearFilter', $tags->get_attribute( 'data-wp-on--click' ) );
+		$this->assertSame( 'true', $tags->get_attribute( 'aria-pressed' ) );
+		$this->assertTrue( $tags->has_class( 'xfn-pill--active' ) );
+		$this->assertSame( '!context.activeFilter', $tags->get_attribute( 'data-wp-bind--aria-pressed' ) );
+
+		$count = 0;
+		while ( $tags->next_tag( array( 'class_name' => 'xfn-directory__filter-btn' ) ) ) {
+			$this->assertSame( 'false', $tags->get_attribute( 'aria-pressed' ) );
+			$this->assertFalse( $tags->has_class( 'xfn-pill--active' ) );
+			++$count;
+		}
+		$this->assertSame( 3, $count );
+	}
+
 	public function test_items_and_filters_point_into_their_directory_context(): void {
 		$directory = $this->directory( $this->render( 3 ) );
 		$links     = $directory['context']['links'] ?? array();

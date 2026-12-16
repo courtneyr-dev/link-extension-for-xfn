@@ -23,23 +23,29 @@
 }
 
 .xfn-directory__search {
+  padding-block: 0.25em;
   margin-bottom: 1em;
 }
 
-.xfn-directory__search-input {
+/* Transparent inputs must inherit the surrounding text color even when
+   the theme specifies dark ink for fields with a light fill. */
+.xfn-directory .xfn-directory__search input.xfn-directory__search-input {
   width: 100%;
   max-width: 25em;
+  min-height: 44px;
+  box-shadow: none;
   padding: 0.5em 0.75em;
   border: 1px solid currentcolor;
   border-radius: 0.25em;
   font: inherit;
-  color: inherit;
+  line-height: 1.5;
+  color: inherit !important;
   background: transparent;
 }
 
 /* Browsers dim placeholders on their own (Chromium keeps #757575 on dark
    themes); use the field's text color so the hint keeps the theme's contrast. */
-.xfn-directory__search-input::placeholder {
+.xfn-directory .xfn-directory__search input.xfn-directory__search-input::placeholder {
   color: inherit;
   opacity: 1;
   font-style: italic;
@@ -112,7 +118,8 @@
   font-size: var(--wp--preset--font-size--small, 0.875em);
 }
 
-.xfn-directory__empty {
+.xfn-directory p.xfn-directory__empty {
+  line-height: inherit;
   font-style: italic;
 }
 
