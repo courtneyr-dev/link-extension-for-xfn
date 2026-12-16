@@ -27,6 +27,8 @@
   margin-bottom: 1em;
 }
 
+/* Transparent inputs must inherit the surrounding text color even when
+   the theme specifies dark ink for fields with a light fill. */
 .xfn-directory .xfn-directory__search input.xfn-directory__search-input {
   width: 100%;
   max-width: 25em;
@@ -37,9 +39,6 @@
   border-radius: 0.25em;
   font: inherit;
   line-height: 1.5;
-
-  /* The transparent field must use the surrounding text color even when
-     a theme assigns contrasting ink for inputs with an opaque fill. */
   color: inherit !important;
   background: transparent;
 }
