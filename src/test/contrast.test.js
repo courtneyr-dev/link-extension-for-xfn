@@ -173,3 +173,27 @@ for ( const [ name, [ background, color, block ] ] of Object.entries(
 		);
 	} );
 }
+
+test( 'transparent directory search keeps the surrounding ink in dark sections', async () => {
+	const page = await browser.newPage();
+	await page.setContent(
+		`<style>${ css }</style>
+		<style>
+			body { background: #251f1c; color: #fff; }
+			:root[data-theme="dark"] .section input[type="search"]:not(.submit) { color: #251f1c; }
+		</style>
+		<section class="section">${ markup() }</section>`
+	);
+	await page.evaluate( () => {
+		document.documentElement.dataset.theme = 'dark';
+	} );
+	const colors = await page
+		.locator( '.xfn-directory__search-input' )
+		.evaluate( ( input ) => [
+			window.getComputedStyle( input ).color,
+			window.getComputedStyle( input ).borderTopColor,
+			window.getComputedStyle( input, '::placeholder' ).color,
+		] );
+	await page.close();
+	assert.deepEqual( colors, Array( 3 ).fill( 'rgb(255, 255, 255)' ) );
+} );
