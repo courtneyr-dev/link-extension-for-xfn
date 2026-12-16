@@ -37,13 +37,16 @@
   border-radius: 0.25em;
   font: inherit;
   line-height: 1.5;
-  color: inherit;
+
+  /* The transparent field must use the surrounding text color even when
+     a theme assigns contrasting ink for inputs with an opaque fill. */
+  color: inherit !important;
   background: transparent;
 }
 
 /* Browsers dim placeholders on their own (Chromium keeps #757575 on dark
    themes); use the field's text color so the hint keeps the theme's contrast. */
-.xfn-directory__search-input::placeholder {
+.xfn-directory .xfn-directory__search input.xfn-directory__search-input::placeholder {
   color: inherit;
   opacity: 1;
   font-style: italic;
