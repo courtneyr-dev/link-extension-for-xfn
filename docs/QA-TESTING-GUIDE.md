@@ -83,7 +83,7 @@ Set up at least 3 test environments:
 
 | Software | Version | Notes |
 |----------|---------|-------|
-| WordPress | 6.9+ | Test on 6.9, 7.0, 7.2, trunk |
+| WordPress | 6.9+ | Test on 6.9, 7.0, 7.1, 7.2, trunk |
 | PHP | 8.2+ | Test on 8.2, 8.3, 8.4 (CI matrix) |
 | MySQL | 5.7+ or MariaDB 10.3+ | Standard |
 | Node.js | 18+ | For development testing |
