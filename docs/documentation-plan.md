@@ -34,7 +34,7 @@ GitHub Pages from `/docs` on the main branch, plain Markdown with the Primer Jek
 ## Validation checklist
 
 - [ ] Every claim traceable to the repo (plugin source, readme.txt, CHANGELOG, audit).
-- [ ] Version/compat statements cite the plugin header (1.0.4, WP 6.9+, PHP 8.2, tested to 7.1).
+- [ ] Version/compat statements cite the plugin header (1.2.0, WP 6.9+, PHP 8.2) and readme.txt (tested up to 7.2).
 - [x] Floating toolbar button removed from the plugin and from all user docs (historical reports excepted).
 - [ ] Tooltip mentions always carry the WordPress 7.0+ caveat.
 - [ ] Block docs state the published-content scan and ~5 minute cache.
