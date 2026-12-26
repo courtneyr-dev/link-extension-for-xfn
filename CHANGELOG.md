@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - Every `xfn/` ability declares `open_world`, the annotation WordPress 7.3 adds. It's true for `xfn/add-relationship` and `xfn/remove-relationship`, because saving a published post queues pingbacks, and for `xfn/suggest-relationship`, which can call an AI provider. It's false for the other six.
+- Deleting the plugin removes its options and transients from every site in a network. It keeps your relationships: the `rel` values in posts, `_xfn_relationships`, `_xfn_meta_source` and Outpost's `_outpost_xfn`. Before this, the settings stayed in the database.
 
 ### Changed
 
