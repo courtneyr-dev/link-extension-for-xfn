@@ -19,15 +19,19 @@ XFN values describe real human relationships — friend, spouse, crush, co-resid
 - `_xfn_meta_source` — bookkeeping for the mirror.
 - `_outpost_xfn` — written by the separate Outpost plugin's Micropub bridge; this plugin reads it and applies the relationships to the matching link.
 
-**Options:** `xfn_link_extension_options` (the two settings-page checkboxes) and `xfn_feature_flags` (internal feature toggles).
+**Options:** `xfn_link_extension_options` (the two settings-page checkboxes), `xfn_feature_flags` (internal feature toggles) and `lexfn_enable_ai` (whether suggestions may use an AI provider; off unless you set it).
 
-**Transients:** `xfn_rels_all` caches the site-wide scan of published posts and pages used by the Blogroll, Relationship Badge, and Relationship Directory blocks, for about 5 minutes.
+**Transients:** `xfn_rels_all` caches the site-wide scan of published posts and pages used by the Blogroll, Relationship Badge, and Relationship Directory blocks, for about 5 minutes. With AI on, `xfn_suggest_rl_{user ID}_{hour}` counts each user's AI suggestions for an hour.
 
 **User meta:** none.
 
 ## External data transmission
 
-None found. The plugin makes no outbound HTTP requests (no `wp_remote_*`, cURL, or similar in the source) and includes no analytics or tracking. The plugin stores link URLs but never fetches them.
+None by default. The plugin includes no analytics or tracking. It stores link URLs but never fetches them.
+
+There's one opt-in. If you turn on `lexfn_enable_ai`, the `xfn/suggest-relationship` ability sends a prompt through the WordPress AI Client (WordPress 7.0+) to the AI provider set up on your site. The prompt holds the URL being tagged and up to 500 characters of the context the caller passes in. It's sent only when someone who can edit posts runs that ability, at most 20 times per user per hour. The provider's own terms and prices apply.
+
+To turn it on, run `wp option update lexfn_enable_ai 1`. To turn it off, run `wp option delete lexfn_enable_ai`.
 
 ## Frontend markup it adds
 
@@ -44,4 +48,4 @@ None found. The plugin makes no outbound HTTP requests (no `wp_remote_*`, cURL, 
 
 ## Verified and unverified
 
-Verified from source: the storage locations above, the absence of external calls, and the REST visibility of `_xfn_relationships`. For anything beyond this — for example formal privacy review of the meta mirror's REST exposure — see the "Needs maintainer review" list in the [documentation plan](https://github.com/courtneyr-dev/link-extension-for-xfn/blob/main/docs/documentation-plan.md).
+Verified from source: the storage locations above, the single opt-in external call, and the REST visibility of `_xfn_relationships`. For anything beyond this — for example formal privacy review of the meta mirror's REST exposure — see the "Needs maintainer review" list in the [documentation plan](https://github.com/courtneyr-dev/link-extension-for-xfn/blob/main/docs/documentation-plan.md).

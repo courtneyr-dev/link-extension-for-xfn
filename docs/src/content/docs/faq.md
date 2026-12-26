@@ -48,7 +48,7 @@ Yes — `rel` attributes are part of standard HTML and don't depend on the theme
 
 ## Does the plugin send data anywhere or track anything?
 
-No. It makes no external requests and includes no analytics. See [Privacy and data](/link-extension-for-xfn/privacy-and-data/).
+Not by default, and it never tracks anything. If you turn on AI suggestions, the URL and context you ask about go to the AI provider set up on your site. See [Privacy and data](/link-extension-for-xfn/privacy-and-data/).
 
 ## Does it integrate with the IndieWeb?
 

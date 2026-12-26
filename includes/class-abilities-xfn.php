@@ -315,7 +315,7 @@ class XFN_Content_Abilities {
 				'meta'                => [
 					'show_in_rest' => true,
 					'version'      => '1.0.0',
-					// Sends the URL and context to the site's AI provider when there is one.
+					// Sends the URL and context to the site's AI provider when AI is turned on.
 					'annotations'  => [ 'open_world' => true ],
 					'mcp'          => [ 'type' => 'tool' ],
 				],
@@ -524,9 +524,9 @@ class XFN_Content_Abilities {
 	/**
 	 * Suggest XFN relationships for a URL.
 	 *
-	 * Uses WP AI Client when available, falls back to URL heuristics. The
-	 * rate limit only applies to the AI provider branch: heuristic-only
-	 * calls (no `wp_ai_client()` available) are never counted or limited.
+	 * Asks the site's AI provider when AI is turned on, and falls back to URL
+	 * heuristics. The rate limit only applies to calls that reach a provider:
+	 * heuristic-only calls are never counted or limited.
 	 *
 	 * @since 1.0.0
 	 *
@@ -540,7 +540,8 @@ class XFN_Content_Abilities {
 		$context = preg_replace( '/[\r\n"]+/', ' ', mb_substr( $context, 0, 500 ) );
 
 		// Try AI client first.
-		if ( $this->ai_client_available() ) {
+		$prompt = $this->ai_prompt( $url, $context );
+		if ( null !== $prompt && $prompt->is_supported_for_text_generation() ) {
 			$user_id = get_current_user_id();
 			$key     = 'xfn_suggest_rl_' . $user_id . '_' . floor( time() / HOUR_IN_SECONDS );
 			$hits    = (int) get_transient( $key );
@@ -549,7 +550,7 @@ class XFN_Content_Abilities {
 			}
 			set_transient( $key, $hits + 1, HOUR_IN_SECONDS );
 
-			$ai_result = $this->suggest_with_ai( $url, $context );
+			$ai_result = $this->suggest_with_ai( $prompt );
 			if ( ! empty( $ai_result ) ) {
 				return [
 					'suggestions' => $ai_result,
@@ -563,24 +564,6 @@ class XFN_Content_Abilities {
 			'suggestions' => $this->suggest_with_heuristics( $url, $context ),
 			'source'      => 'heuristics',
 		];
-	}
-
-	/**
-	 * Whether an AI client is available to handle suggest-relationship.
-	 *
-	 * A separate, overridable method rather than an inline
-	 * `function_exists( 'wp_ai_client' )` check so tests can exercise the
-	 * no-AI-client (heuristics-only, unthrottled) branch by subclassing:
-	 * once a test process defines its own `wp_ai_client()` stub,
-	 * `function_exists()` stays true for every test in that process, with
-	 * no way to "undefine" it per test.
-	 *
-	 * @since 1.0.7
-	 *
-	 * @return bool
-	 */
-	protected function ai_client_available(): bool {
-		return function_exists( 'wp_ai_client' );
 	}
 
 	// ── Helpers ──────────────────────────────────────────────────────────
@@ -639,45 +622,92 @@ class XFN_Content_Abilities {
 	}
 
 	/**
-	 * Suggest relationships using WP AI Client.
+	 * Build the AI prompt for a suggestion.
 	 *
-	 * @since 1.0.0
+	 * AI is off until the site turns on the `lexfn_enable_ai` option, because
+	 * a prompt sends the URL and context to the provider and can cost money.
+	 *
+	 * @since 1.3.0
 	 *
 	 * @param string $url     The URL to analyze.
 	 * @param string $context Surrounding text context.
+	 * @return \WP_AI_Client_Prompt_Builder|null The prompt, or null when AI is
+	 *                                           off or WordPress has no AI Client.
+	 */
+	private function ai_prompt( string $url, string $context ): ?\WP_AI_Client_Prompt_Builder {
+		if ( ! function_exists( 'wp_ai_client_prompt' ) || ! get_option( 'lexfn_enable_ai' ) ) {
+			return null;
+		}
+
+		$text = sprintf(
+			'Given the URL "%s" and context "%s", suggest appropriate XFN 1.1 relationship values. '
+			. 'Valid values are: %s. '
+			. 'Give each one a confidence from 0 to 1 and a short reason.',
+			$url,
+			$context,
+			implode( ', ', XFN_Content_Scanner::VALID_XFN )
+		);
+
+		return wp_ai_client_prompt( $text )->as_json_response(
+			[
+				'type'                 => 'object',
+				'properties'           => [
+					'suggestions' => [
+						'type'  => 'array',
+						'items' => [
+							'type'                 => 'object',
+							'properties'           => [
+								'rel'        => [
+									'type' => 'string',
+									'enum' => XFN_Content_Scanner::VALID_XFN,
+								],
+								'confidence' => [ 'type' => 'number' ],
+								'reason'     => [ 'type' => 'string' ],
+							],
+							'required'             => [ 'rel', 'confidence', 'reason' ],
+							'additionalProperties' => false,
+						],
+					],
+				],
+				'required'             => [ 'suggestions' ],
+				'additionalProperties' => false,
+			]
+		);
+	}
+
+	/**
+	 * Suggest relationships using the site's AI provider.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param \WP_AI_Client_Prompt_Builder $prompt Prompt from ai_prompt().
 	 * @return array Suggestions array, empty on failure.
 	 */
-	private function suggest_with_ai( string $url, string $context ): array {
-		try {
-			$client = wp_ai_client();
-			$prompt = sprintf(
-				'Given the URL "%s" and context "%s", suggest appropriate XFN 1.1 relationship values. '
-				. 'Valid values are: %s. '
-				. 'Return a JSON array of objects with "rel", "confidence" (0-1), and "reason" keys.',
-				$url,
-				$context,
-				implode( ', ', XFN_Content_Scanner::VALID_XFN )
-			);
-
-			$response = $client->generate_text( $prompt );
-
-			if ( ! empty( $response ) ) {
-				$decoded = json_decode( $response, true );
-				if ( is_array( $decoded ) ) {
-					return array_filter(
-						$decoded,
-						function ( $item ) {
-							return isset( $item['rel'] ) && in_array( $item['rel'], XFN_Content_Scanner::VALID_XFN, true );
-						}
-					);
-				}
-			}
-		} catch ( \Exception $e ) {
-			// AI unavailable or errored; caller falls back to heuristics.
+	private function suggest_with_ai( \WP_AI_Client_Prompt_Builder $prompt ): array {
+		$answer = $prompt->generate_text();
+		if ( is_wp_error( $answer ) ) {
 			return [];
 		}
 
-		return [];
+		// A provider may ignore the schema, so check what came back.
+		$decoded = json_decode( $answer, true );
+		$items   = is_array( $decoded ) ? ( $decoded['suggestions'] ?? null ) : null;
+
+		$suggestions = [];
+		foreach ( is_array( $items ) ? $items : [] as $item ) {
+			if ( ! is_array( $item ) || ! in_array( $item['rel'] ?? null, XFN_Content_Scanner::VALID_XFN, true ) ) {
+				continue;
+			}
+			$confidence    = $item['confidence'] ?? 0;
+			$reason        = $item['reason'] ?? '';
+			$suggestions[] = [
+				'rel'        => $item['rel'],
+				'confidence' => is_numeric( $confidence ) ? max( 0.0, min( 1.0, (float) $confidence ) ) : 0.0,
+				'reason'     => is_string( $reason ) ? sanitize_text_field( $reason ) : '',
+			];
+		}
+
+		return $suggestions;
 	}
 
 	/**

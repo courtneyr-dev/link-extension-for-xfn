@@ -187,7 +187,7 @@ unzip -l link-extension-for-xfn.zip | grep -E "(build/|includes/|readme\.txt|lin
 - [ ] GPL v2 or later
 - [ ] No trademark misuse (no "WordPress" in the plugin name)
 - [ ] No obfuscated code
-- [ ] No external service calls — the plugin makes no outbound requests
+- [ ] No external service calls unless the site turns on `lexfn_enable_ai`
 - [ ] No tracking
 - [ ] Extends core rather than competing with it
 - [ ] Namespaced: `XFN_` classes, `xfn_` functions, `xfn/` block and ability names

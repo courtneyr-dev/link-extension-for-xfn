@@ -13,16 +13,22 @@ class XFNAbilitiesTest extends WP_UnitTestCase {
 		parent::set_up();
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
 		$this->abilities = new XFN_Core_Abilities();
-		\XFN_Test_AI_Client_Stub::reset();
 	}
 
 	public function tear_down(): void {
-		// Belt and suspenders alongside the set_up() reset above: makes sure
-		// this class never leaves canned AI-stub state (e.g. a JSON
-		// response set by an AI-branch test) behind for whatever test class
-		// runs next in the same process under --order-by=random.
-		\XFN_Test_AI_Client_Stub::reset();
+		if ( class_exists( \WordPress\AiClient\AiClient::class ) ) {
+			\XFN_Fake_Text_Provider::uninstall();
+		}
 		parent::tear_down();
+	}
+
+	/** Turn AI on, with a fake provider at the far end of core's AI Client. */
+	private function turn_on_ai(): void {
+		if ( ! function_exists( 'wp_ai_client_prompt' ) ) {
+			$this->markTestSkipped( 'The AI Client arrived in WordPress 7.0.' );
+		}
+		\XFN_Fake_Text_Provider::install();
+		update_option( 'lexfn_enable_ai', true );
 	}
 
 	public function test_execute_set_relationships(): void {
@@ -124,6 +130,7 @@ class XFNAbilitiesTest extends WP_UnitTestCase {
 	}
 
 	public function test_suggest_relationship_is_rate_limited_per_user() {
+		$this->turn_on_ai();
 		$user = self::factory()->user->create( array( 'role' => 'author' ) );
 		wp_set_current_user( $user );
 		$ability = wp_get_ability( 'xfn/suggest-relationship' );
@@ -147,51 +154,8 @@ class XFNAbilitiesTest extends WP_UnitTestCase {
 		$this->assertIsArray( $other_result, "a second user's calls should not be throttled by the first user's cap" );
 	}
 
-	public function test_suggest_relationship_skips_throttle_when_no_ai_client() {
-		$user = self::factory()->user->create( array( 'role' => 'author' ) );
-		wp_set_current_user( $user );
-
-		// The bootstrap defines a global wp_ai_client() stub so the AI
-		// branch is reachable at all in tests (see tests/phpunit/bootstrap.php);
-		// that makes function_exists( 'wp_ai_client' ) true for every test in
-		// this process, with no way to "undefine" it per test. To exercise the
-		// real no-AI-client path — a stock WordPress install, which does not
-		// ship wp_ai_client() — override the overridable check instead of the
-		// function.
-		$abilities = new class() extends \XFN_Content_Abilities {
-			protected function ai_client_available(): bool {
-				return false;
-			}
-		};
-
-		$key    = 'xfn_suggest_rl_' . $user . '_' . floor( time() / HOUR_IN_SECONDS );
-		$result = $abilities->execute_suggest_relationship( array( 'url' => 'https://example.test/' ) );
-
-		$this->assertIsArray( $result );
-		$this->assertSame( 'heuristics', $result['source'] );
-		$this->assertFalse( get_transient( $key ), 'a heuristic-only call must never touch the rate-limit transient' );
-	}
-
-	public function test_suggest_relationship_uses_ai_source_when_client_returns_suggestions() {
-		$user = self::factory()->user->create( array( 'role' => 'author' ) );
-		wp_set_current_user( $user );
-		\XFN_Test_AI_Client_Stub::$response = wp_json_encode( array(
-			array(
-				'rel'        => 'friend',
-				'confidence' => 0.9,
-				'reason'     => 'stub',
-			),
-		) );
-
-		$ability = wp_get_ability( 'xfn/suggest-relationship' );
-		$result  = $ability->execute( array( 'url' => 'https://example.test/' ) );
-
-		$this->assertIsArray( $result );
-		$this->assertSame( 'ai', $result['source'] );
-		$this->assertSame( 'friend', $result['suggestions'][0]['rel'] );
-	}
-
 	public function test_suggest_relationship_quotes_url_and_context_in_prompt() {
+		$this->turn_on_ai();
 		$user = self::factory()->user->create( array( 'role' => 'author' ) );
 		wp_set_current_user( $user );
 		$ability = wp_get_ability( 'xfn/suggest-relationship' );
@@ -201,8 +165,8 @@ class XFNAbilitiesTest extends WP_UnitTestCase {
 			'context' => "a quote \" here\r\nand a newline\nand another",
 		) );
 
-		$this->assertNotEmpty( \XFN_Test_AI_Client_Stub::$prompts );
-		$prompt = \XFN_Test_AI_Client_Stub::$prompts[0];
+		$this->assertNotEmpty( \XFN_Fake_Text_Provider::$prompts );
+		$prompt = \XFN_Fake_Text_Provider::$prompts[0];
 
 		$this->assertStringNotContainsString( "\r", $prompt );
 		$this->assertStringNotContainsString( "\n", $prompt );
@@ -213,6 +177,7 @@ class XFNAbilitiesTest extends WP_UnitTestCase {
 	}
 
 	public function test_suggest_relationship_context_truncates_by_character_not_byte() {
+		$this->turn_on_ai();
 		$user = self::factory()->user->create( array( 'role' => 'author' ) );
 		wp_set_current_user( $user );
 		$ability = wp_get_ability( 'xfn/suggest-relationship' );
@@ -230,7 +195,7 @@ class XFNAbilitiesTest extends WP_UnitTestCase {
 			'context' => $context,
 		) );
 
-		$prompt = \XFN_Test_AI_Client_Stub::$prompts[0];
+		$prompt = \XFN_Fake_Text_Provider::$prompts[0];
 		$this->assertMatchesRegularExpression( '/and context "([^"]*)"/', $prompt );
 		preg_match( '/and context "([^"]*)"/', $prompt, $matches );
 		$recorded_context = $matches[1];

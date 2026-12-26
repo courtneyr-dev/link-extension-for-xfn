@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The Relationship Directory marks All as pressed before the page scripts load.
 - The five abilities that change a post answer 403 when the caller can't edit that post. They used to answer 200 with `success: false`, which looked like it worked (#75). PHP callers get a `WP_Error` instead of the array.
+- `xfn/suggest-relationship` can use the site's AI provider. It called `wp_ai_client()`, a function WordPress doesn't have, so every suggestion came from the built-in guesses. It now calls `wp_ai_client_prompt()` (WordPress 7.0+), and only when the new `lexfn_enable_ai` option is on, because a prompt sends the URL and context to the provider and can cost money. Turn it on with `wp option update lexfn_enable_ai 1`.
 
 ## [1.2.0] - 2026-12-10
 
