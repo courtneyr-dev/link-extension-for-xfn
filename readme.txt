@@ -49,7 +49,7 @@ Pills and the block text, borders, and filters take their colors and type from t
 ### For developers and AI clients
 
 * Nine `xfn/*` abilities register with the Abilities API. Three read abilities (`xfn/get-relationships`, `xfn/validate-relationships`, `xfn/get-meta-relationships`) are public on the MCP Adapter's default server. The writes and `xfn/suggest-relationship` are not.
-* `xfn/suggest-relationship` guesses from the URL and context on your own site. To use the AI provider set up in WordPress 7.0+ instead, turn it on with `wp option update lexfn_enable_ai 1`. It then sends the URL and up to 500 characters of context to that provider, at most 20 times per user per hour. Off by default.
+* `xfn/suggest-relationship` guesses from the URL and context on your own site. To use the AI provider set up in WordPress 7.0+ instead, turn it on with `wp option update lexfn_enable_ai 1`. It then sends the URL and up to 500 characters of context to that provider, at most 20 times per user per hour. WordPress adds your site's address and WordPress version to the request. Off by default.
 * Outpost's Micropub `mp-xfn` property becomes XFN relationships on the matching link.
 
 ### Seamless Integration with WordPress

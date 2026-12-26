@@ -635,7 +635,8 @@ class XFN_Content_Abilities {
 	 *                                           off or WordPress has no AI Client.
 	 */
 	private function ai_prompt( string $url, string $context ): ?\WP_AI_Client_Prompt_Builder {
-		if ( ! function_exists( 'wp_ai_client_prompt' ) || ! get_option( 'lexfn_enable_ai' ) ) {
+		// WP-CLI stores a typed "false" as text, which PHP alone reads as true.
+		if ( ! function_exists( 'wp_ai_client_prompt' ) || ! filter_var( get_option( 'lexfn_enable_ai' ), FILTER_VALIDATE_BOOLEAN ) ) {
 			return null;
 		}
 

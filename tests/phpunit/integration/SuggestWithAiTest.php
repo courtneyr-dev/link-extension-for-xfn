@@ -129,11 +129,49 @@ class SuggestWithAiTest extends WP_UnitTestCase {
 
 	public static function ways_to_have_no_ai(): array {
 		return array(
-			'the option was never set'      => array( static fn() => delete_option( 'lexfn_enable_ai' ) ),
-			'the option is off'             => array( static fn() => update_option( 'lexfn_enable_ai', 0 ) ),
-			'no provider is set up'         => array( static fn() => XFN_Fake_Text_Provider::install( false ) ),
-			'the site turns AI off'         => array( static fn() => add_filter( 'wp_supports_ai', '__return_false' ) ),
-			'a filter prevents the prompt'  => array( static fn() => add_filter( 'wp_ai_client_prevent_prompt', '__return_true' ) ),
+			'no provider is set up'        => array( static fn() => XFN_Fake_Text_Provider::install( false ) ),
+			'the site turns AI off'        => array( static fn() => add_filter( 'wp_supports_ai', '__return_false' ) ),
+			'a filter prevents the prompt' => array( static fn() => add_filter( 'wp_ai_client_prevent_prompt', '__return_true' ) ),
+		);
+	}
+
+	/**
+	 * WP-CLI stores what someone types as text, so `wp option update
+	 * lexfn_enable_ai false` stores the word "false". That must read as off:
+	 * a prompt sends data out and can cost money.
+	 *
+	 * @dataProvider switch_values
+	 *
+	 * @param mixed $value    Stored value, or null for no option at all.
+	 * @param bool  $sends_it Whether a prompt reaches the provider.
+	 */
+	public function test_the_switch_reads_what_people_type( $value, bool $sends_it ): void {
+		delete_option( 'lexfn_enable_ai' );
+		if ( null !== $value ) {
+			update_option( 'lexfn_enable_ai', $value );
+			// Read it back from the database, as the next request would.
+			wp_cache_flush();
+		}
+
+		$this->suggest();
+
+		$this->assertCount( $sends_it ? 1 : 0, XFN_Fake_Text_Provider::$prompts );
+		$this->assertSame( $sends_it ? 1 : 0, (int) $this->count_this_hour() );
+		$this->assertSame( 0, $this->requests );
+	}
+
+	public static function switch_values(): array {
+		return array(
+			'never set'       => array( null, false ),
+			'the word false'  => array( 'false', false ),
+			'the word no'     => array( 'no', false ),
+			'the word off'    => array( 'off', false ),
+			'a typed 0'       => array( '0', false ),
+			'false from code' => array( false, false ),
+			'an unknown word' => array( 'maybe', false ),
+			'a typed 1'       => array( '1', true ),
+			'the word true'   => array( 'true', true ),
+			'true from code'  => array( true, true ),
 		);
 	}
 

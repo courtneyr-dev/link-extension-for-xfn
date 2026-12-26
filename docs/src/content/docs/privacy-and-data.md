@@ -31,7 +31,9 @@ None by default. The plugin includes no analytics or tracking. It stores link UR
 
 There's one opt-in. If you turn on `lexfn_enable_ai`, the `xfn/suggest-relationship` ability sends a prompt through the WordPress AI Client (WordPress 7.0+) to the AI provider set up on your site. The prompt holds the URL being tagged and up to 500 characters of the context the caller passes in. It's sent only when someone who can edit posts runs that ability, at most 20 times per user per hour. The provider's own terms and prices apply.
 
-To turn it on, run `wp option update lexfn_enable_ai 1`. To turn it off, run `wp option delete lexfn_enable_ai`.
+The provider also gets your site's address and WordPress version. WordPress puts both in the user agent of the HTTP requests it makes, and the AI Client uses those requests.
+
+To turn it on, run `wp option update lexfn_enable_ai 1`. To turn it off, run `wp option delete lexfn_enable_ai`. Setting it to `0`, `false`, `no` or `off` also turns it off.
 
 ## Frontend markup it adds
 
