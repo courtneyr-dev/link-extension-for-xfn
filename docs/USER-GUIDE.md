@@ -561,7 +561,7 @@ A: It depends on the page builder. Works best with Gutenberg-compatible builders
 ### Compatibility Questions
 
 **Q: What WordPress version do I need?**
-A: WordPress 6.9 or higher. The plugin is tested up to WordPress 7.1. Front-end tooltips need WordPress 7.0 or later; on 6.9 your relationships are still saved and published, the hover tooltip just doesn't appear.
+A: WordPress 6.9 or higher. The plugin is tested up to WordPress 7.2. Front-end tooltips need WordPress 7.0 or later; on 6.9 your relationships are still saved and published, the hover tooltip just doesn't appear.
 
 **Q: What PHP version is required?**
 A: PHP 8.2 or higher.
