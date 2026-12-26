@@ -42,6 +42,19 @@ None found. The plugin makes no outbound HTTP requests (no `wp_remote_*`, cURL, 
 - Post meta and options as listed above.
 - It does not touch comments, users, taxonomies, the classic Link Manager (`wp_links`), or other plugins' data.
 
+## What uninstall removes
+
+Deactivating the plugin removes nothing. Deleting it from the Plugins screen removes, on every site in a network:
+
+- All the options and transients on this page.
+- `lexfn_daymark_source`, the Daymark subscriptions and profile links you ticked in the settings.
+
+It keeps:
+
+- The `rel` and `data-xfn-rel` values in your posts.
+- `_xfn_relationships` and `_xfn_meta_source`. A relationship can be saved there for a link that isn't in the post, so this can be the only copy.
+- `_outpost_xfn`, because the Outpost plugin writes it.
+
 ## Verified and unverified
 
 Verified from source: the storage locations above, the absence of external calls, and the REST visibility of `_xfn_relationships`. For anything beyond this — for example formal privacy review of the meta mirror's REST exposure — see the "Needs maintainer review" list in the [documentation plan](https://github.com/courtneyr-dev/link-extension-for-xfn/blob/main/docs/documentation-plan.md).

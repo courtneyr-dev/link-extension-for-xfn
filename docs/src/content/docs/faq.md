@@ -36,7 +36,9 @@ No. Relationships are published as standard `rel` attributes in your page HTML, 
 
 They stay. Relationships live in your post content as `rel` attributes, not in a plugin table, so deactivating or deleting the plugin leaves existing links untouched. You just lose the editor controls, blocks, and tooltips.
 
-Two removal details worth knowing: the plugin has no uninstall script, so its single settings row (`xfn_link_extension_options`) stays in the database after deletion — remove it manually if you want a full purge. And the Blogroll, Relationship Badge, and Relationship Directory blocks are server-rendered, so after deletion they output nothing where they were placed.
+Deleting the plugin also removes its settings and caches, so write down any settings you want to use again. [Privacy and data](/link-extension-for-xfn/privacy-and-data/#what-uninstall-removes) lists what goes and what stays.
+
+The Blogroll, Relationship Badge, and Relationship Directory blocks are server-rendered, so after deletion they output nothing where they were placed.
 
 ## Why is my XFN Blogroll or Relationship Directory empty?
 
