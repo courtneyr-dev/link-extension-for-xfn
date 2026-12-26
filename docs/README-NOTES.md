@@ -17,7 +17,7 @@ For the per-release checklist see [PRE-SUBMISSION-CHECKLIST.md](PRE-SUBMISSION-C
 | Text domain | `link-extension-for-xfn` (matches the slug) |
 | Version / Stable tag | 1.0.4 |
 | Requires at least | 6.9 |
-| Tested up to | 7.1 |
+| Tested up to | 7.2 |
 | Requires PHP | 8.2 |
 | Contributors | `courane01` |
 | Author | Courtney Robertson |

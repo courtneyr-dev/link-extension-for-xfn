@@ -135,7 +135,7 @@ svn ci tags/1.0.4 -m "Tagging version 1.0.4"
 - ✅ Banner and icon display properly
 - ✅ Version number matches the tag you just pushed (currently 1.0.4)
 - ✅ Download button works
-- ✅ "Tested up to" shows WordPress 7.1
+- ✅ "Tested up to" shows WordPress 7.2
 - ✅ Installation instructions are clear
 
 ## Troubleshooting
