@@ -21,12 +21,15 @@ WP_TESTS_DIR=${WP_TESTS_DIR-$TMPDIR/wordpress-tests-lib}
 WP_CORE_DIR=${WP_CORE_DIR-$TMPDIR/wordpress}
 
 download() {
+	# One HTTP 503 used to fail a whole CI run. Try 4 times, 5 seconds apart.
+	local retry=(--retry 3 --retry-delay 5 --retry-max-time 120)
 	if [ "$(which curl)" ]; then
 		if [ "$2" = "-" ]; then
 			# "-" means stdout; "> -" would create a file literally named "-".
-			curl -fsSL "$1"
+			curl -fsSL "${retry[@]}" "$1"
 		else
-			curl -fsSL "$1" > "$2"
+			# -o starts the file over on each try. "> file" would add to a broken download.
+			curl -fsSL "${retry[@]}" --retry-all-errors -o "$2" "$1"
 		fi
 	elif [ "$(which wget)" ]; then
 		wget -nv -O "$2" "$1"
