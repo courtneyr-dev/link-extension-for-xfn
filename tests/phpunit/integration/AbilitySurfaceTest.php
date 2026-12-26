@@ -426,6 +426,25 @@ class AbilitySurfaceTest extends WP_UnitTestCase {
 		$this->assertSame( $reached, $declared, 'open_world must be true exactly for the abilities that reach outside the site.' );
 	}
 
+	/**
+	 * A post ID with nothing behind it isn't a permission problem, so the
+	 * ability runs and says so.
+	 */
+	public function test_writes_to_a_missing_post_say_it_was_not_found(): void {
+		$missing = $this->create_linked_post( 'publish', self::LINK_URL );
+		wp_delete_post( $missing, true );
+
+		foreach ( array_keys( self::ROLE_MATRIX ) as $name ) {
+			if ( ! $this->is_post_write( $name ) ) {
+				continue;
+			}
+			$response = $this->rest_run( $name, $this->input_for( $name, $missing ), 'author' );
+			$this->assertSame( 200, $response->get_status(), $name );
+			$this->assertSame( 'Post not found.', $response->get_data()['error'] ?? null, $name );
+			$this->assertSame( 403, $this->rest_run( $name, $this->input_for( $name, $missing ), 'subscriber' )->get_status(), $name );
+		}
+	}
+
 	public function test_denied_rest_writes_leave_the_post_unchanged(): void {
 		$before_content = get_post( $this->published_id )->post_content;
 		$before_meta    = XFN_Meta_Mirror::get_relationships( $this->published_id );
@@ -465,17 +484,15 @@ class AbilitySurfaceTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Post-scoped writes check the target post inside the callback: an author
-	 * changes their own post, and on a peer author's post gets success false
-	 * with the error below, over PHP and as a REST 200 body, while the post
-	 * keeps its content and relationships. An editor may change either.
+	 * Post-scoped writes check the target post in permission_callback: an
+	 * author changes their own post, and on a peer author's post is told no
+	 * when asking first, gets a permission error over PHP and a 403 over REST,
+	 * while the post keeps its content and relationships. An editor may change
+	 * either.
 	 */
 	public function test_post_scoped_writes_need_an_owner_or_editor(): void {
 		$peer    = self::factory()->user->create( array( 'role' => 'author' ) );
-		$refused = array(
-			'success' => false,
-			'error'   => 'Insufficient permissions for this post.',
-		);
+		$refused = 'ability_invalid_permissions';
 		$writes  = array(
 			'xfn/add-meta-relationship'    => array(
 				array(
@@ -529,16 +546,14 @@ class AbilitySurfaceTest extends WP_UnitTestCase {
 					$before  = $this->post_state( $post_id );
 
 					wp_set_current_user( $this->users[ $role ] );
-					$this->assertTrue( $ability->check_permissions( $input ), "{$name}: {$case} failed the sitewide permission check." );
+					$this->assertSame( $refused !== $expected, $ability->check_permissions( $input ), "{$name}: {$case} got the wrong answer to the permission check." );
 					if ( 'PHP' === $channel ) {
 						$body = $ability->execute( $input );
+						$body = is_wp_error( $body ) ? $body->get_error_code() : $body;
 					} else {
 						$response = $this->rest_run( $name, $input, $role );
-						// Pinned as shipped: a refused peer write answers HTTP 200 with
-						// success false. Issue #75 tracks answering 403 instead:
-						// https://github.com/courtneyr-dev/link-extension-for-xfn/issues/75
-						$this->assertSame( 200, $response->get_status(), "{$name}: {$case} over REST" );
-						$body = $response->get_data();
+						$this->assertSame( $refused === $expected ? 403 : 200, $response->get_status(), "{$name}: {$case} over REST" );
+						$body = $response->is_error() ? $refused : $response->get_data();
 					}
 
 					$this->assertSame( $expected, $body, "{$name}: {$case} over {$channel} returned the wrong body." );
