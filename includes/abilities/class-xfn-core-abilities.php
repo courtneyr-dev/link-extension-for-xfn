@@ -81,6 +81,7 @@ class XFN_Core_Abilities {
 				'meta'                => [
 					'show_in_rest' => true,
 					'version'      => '1.0.0',
+					'annotations'  => [ 'open_world' => false ],
 				],
 			]
 		);
@@ -131,6 +132,12 @@ class XFN_Core_Abilities {
 				'meta'                => [
 					'show_in_rest' => true,
 					'version'      => '1.0.0',
+					'annotations'  => [
+						'readonly'    => true,
+						'destructive' => false,
+						'idempotent'  => true,
+						'open_world'  => false,
+					],
 				],
 			]
 		);
@@ -179,6 +186,7 @@ class XFN_Core_Abilities {
 				'meta'                => [
 					'show_in_rest' => true,
 					'version'      => '1.0.0',
+					'annotations'  => [ 'open_world' => false ],
 				],
 			]
 		);
@@ -222,6 +230,7 @@ class XFN_Core_Abilities {
 				'meta'                => [
 					'show_in_rest' => true,
 					'version'      => '1.0.0',
+					'annotations'  => [ 'open_world' => false ],
 				],
 			]
 		);

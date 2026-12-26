@@ -35,6 +35,7 @@
             }
         },
         "readonly": null,
+        "open_world": false,
         "show_in_rest": true,
         "mcp": {
             "public": false
@@ -79,6 +80,7 @@
             }
         },
         "readonly": null,
+        "open_world": true,
         "show_in_rest": true,
         "mcp": {
             "type": "tool",
@@ -120,7 +122,8 @@
                 }
             }
         },
-        "readonly": null,
+        "readonly": true,
+        "open_world": false,
         "show_in_rest": true,
         "mcp": {
             "public": true
@@ -134,7 +137,8 @@
                     "type": "integer",
                     "description": "Optional post ID. If omitted, scans all published posts."
                 }
-            }
+            },
+            "default": []
         },
         "output_schema": {
             "type": "object",
@@ -161,7 +165,8 @@
                 }
             }
         },
-        "readonly": null,
+        "readonly": true,
+        "open_world": false,
         "show_in_rest": true,
         "mcp": {
             "type": "resource",
@@ -197,6 +202,7 @@
             }
         },
         "readonly": null,
+        "open_world": false,
         "show_in_rest": true,
         "mcp": {
             "public": false
@@ -240,6 +246,7 @@
             }
         },
         "readonly": null,
+        "open_world": true,
         "show_in_rest": true,
         "mcp": {
             "type": "tool",
@@ -291,6 +298,7 @@
             }
         },
         "readonly": null,
+        "open_world": false,
         "show_in_rest": true,
         "mcp": {
             "public": false
@@ -340,6 +348,7 @@
             }
         },
         "readonly": null,
+        "open_world": true,
         "show_in_rest": true,
         "mcp": {
             "type": "tool",
@@ -376,7 +385,8 @@
                 }
             }
         },
-        "readonly": null,
+        "readonly": true,
+        "open_world": false,
         "show_in_rest": true,
         "mcp": {
             "type": "tool",

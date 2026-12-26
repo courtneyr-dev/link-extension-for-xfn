@@ -71,8 +71,9 @@ class AbilitySurfaceTest extends WP_UnitTestCase {
 	);
 
 	/**
-	 * Abilities that only read. None carries a readonly annotation (see the
-	 * snapshot), so the REST run route takes POST for them too.
+	 * Abilities that only read. Each must declare readonly, so the REST run
+	 * route takes GET for them. The helpers pick the method from this list, not
+	 * from the annotation, so a read that stops declaring readonly fails.
 	 */
 	private const READS = array(
 		'xfn/get-meta-relationships',
@@ -85,8 +86,8 @@ class AbilitySurfaceTest extends WP_UnitTestCase {
 	 *
 	 * php:  allow or deny from WP_Ability::check_permissions() on a
 	 *       schema-valid input against a published post owned by the author.
-	 * rest: HTTP status from POST /wp-abilities/v1/abilities/{name}/run, or
-	 *       "skip" for a write (or the AI-backed suggest) the role may perform:
+	 * rest: HTTP status from /wp-abilities/v1/abilities/{name}/run (GET for
+	 *       READS, POST for the rest), or "skip" for a write (or the AI-backed suggest) the role may perform:
 	 *       it is not executed, so the test mutates nothing.
 	 *
 	 * Reads need `read` (any logged-in role); writes and suggest need
@@ -323,7 +324,11 @@ class AbilitySurfaceTest extends WP_UnitTestCase {
 			$this->assertSame( 200, $response->get_status(), $name );
 
 			$data = $response->get_data();
-			// No xfn/ schema uses "const", so core's REST controller passes them through unchanged.
+			// Core's REST controller shows an object schema's empty default as {}, not [].
+			if ( array() === ( $entry['input_schema']['default'] ?? null ) ) {
+				$entry['input_schema']['default'] = new \stdClass();
+			}
+			// No xfn/ schema uses "const", so the rest passes through unchanged.
 			$this->assertSame( wp_json_encode( $entry['input_schema'] ), wp_json_encode( $data['input_schema'] ), "{$name} input_schema over REST" );
 			$this->assertSame( wp_json_encode( $entry['output_schema'] ), wp_json_encode( $data['output_schema'] ), "{$name} output_schema over REST" );
 		}
@@ -363,6 +368,62 @@ class AbilitySurfaceTest extends WP_UnitTestCase {
 				$this->assertSame( (int) $expected, $response->get_status(), "{$name} REST run as {$role}" );
 			}
 		}
+	}
+
+	/**
+	 * Core routes a readonly ability to GET and refuses POST. A client that
+	 * sends no input still gets the site-wide scan.
+	 */
+	public function test_reads_answer_get_and_refuse_post(): void {
+		foreach ( self::READS as $name ) {
+			$input = $this->input_for( $name, $this->published_id );
+			$this->assertSame( 200, $this->rest_run( $name, $input, 'subscriber' )->get_status(), "{$name} over GET" );
+			$this->assertSame( 405, $this->serve_http( 'POST', '/wp-abilities/v1/abilities/' . $name . '/run', $input )['status'], "{$name} over POST" );
+		}
+
+		$response = $this->rest_run( 'xfn/get-relationships', array(), 'subscriber' );
+		$this->assertSame( 200, $response->get_status(), 'xfn/get-relationships over GET without input' );
+		$this->assertContains( self::LINK_URL, array_column( $response->get_data()['relationships'], 'url' ) );
+	}
+
+	/**
+	 * open_world tells a client whether an ability may reach outside this site.
+	 * Each ability runs as an administrator on a published post, and the claim
+	 * must match what it did: sent an HTTP request, prompted the AI client, or
+	 * queued do_pings, which contacts linked sites and the update services.
+	 */
+	public function test_open_world_matches_what_each_ability_reaches(): void {
+		$requests = 0;
+		add_filter(
+			'pre_http_request',
+			static function () use ( &$requests ) {
+				++$requests;
+				return new \WP_Error( 'blocked', 'No outgoing requests in this test.' );
+			}
+		);
+		wp_set_current_user( $this->users['administrator'] );
+
+		$declared = array();
+		$reached  = array();
+		foreach ( array_keys( self::ROLE_MATRIX ) as $name ) {
+			$ability = wp_get_ability( $name );
+			$input   = $this->input_for( $name, $this->create_linked_post( 'publish', self::LINK_URL ) );
+			if ( 'xfn/add-relationship' === $name ) {
+				$input['rels'] = array( 'colleague' );
+			}
+			wp_clear_scheduled_hook( 'do_pings' );
+			\XFN_Test_AI_Client_Stub::reset();
+			$requests = 0;
+
+			$result = $ability->execute( $input );
+			$this->assertNotWPError( $result, $name );
+			$this->assertNotFalse( $result['success'] ?? null, "{$name} did not run to completion." );
+
+			$declared[ $name ] = $ability->get_meta()['annotations']['open_world'] ?? null;
+			$reached[ $name ]  = $requests > 0 || array() !== \XFN_Test_AI_Client_Stub::$prompts || false !== wp_next_scheduled( 'do_pings' );
+		}
+
+		$this->assertSame( $reached, $declared, 'open_world must be true exactly for the abilities that reach outside the site.' );
 	}
 
 	public function test_denied_rest_writes_leave_the_post_unchanged(): void {
@@ -617,6 +678,7 @@ class AbilitySurfaceTest extends WP_UnitTestCase {
 				'input_schema'  => $ability->get_input_schema(),
 				'output_schema' => $ability->get_output_schema(),
 				'readonly'      => $meta['annotations']['readonly'] ?? null,
+				'open_world'    => $meta['annotations']['open_world'] ?? null,
 				'show_in_rest'  => $meta['show_in_rest'] ?? null,
 				'mcp'           => $meta['mcp'] ?? null,
 			);
@@ -839,11 +901,28 @@ class AbilitySurfaceTest extends WP_UnitTestCase {
 
 	private function rest_run( string $name, array $input, string $role ) {
 		wp_set_current_user( $this->users[ $role ] );
-		$request = new WP_REST_Request( 'POST', '/wp-abilities/v1/abilities/' . $name . '/run' );
-		$request->set_header( 'Content-Type', 'application/json' );
-		$request->set_body( (string) wp_json_encode( array( 'input' => (object) $input ) ) );
+		$request = new WP_REST_Request( $this->run_method( $name ), '/wp-abilities/v1/abilities/' . $name . '/run' );
+		if ( 'GET' === $request->get_method() ) {
+			$request->set_query_params( $this->query_params( $input ) );
+		} else {
+			$request->set_header( 'Content-Type', 'application/json' );
+			$request->set_body( (string) wp_json_encode( array( 'input' => (object) $input ) ) );
+		}
 
 		return $this->serve( $request );
+	}
+
+	private function run_method( string $name ): string {
+		return in_array( $name, self::READS, true ) ? 'GET' : 'POST';
+	}
+
+	/**
+	 * Input as a query string delivers it: every value a string, and no input
+	 * parameter at all when the input is empty.
+	 */
+	private function query_params( array $input ): array {
+		parse_str( http_build_query( array( 'input' => $input ) ), $query );
+		return $query;
 	}
 
 	private function rest_get( string $path, string $role ) {
@@ -869,7 +948,7 @@ class AbilitySurfaceTest extends WP_UnitTestCase {
 	 * @return array{status: int, headers: array<string, string>, body: string}
 	 */
 	private function serve_run( string $name, array $input ): array {
-		return $this->serve_http( 'POST', '/wp-abilities/v1/abilities/' . $name . '/run', $input );
+		return $this->serve_http( $this->run_method( $name ), '/wp-abilities/v1/abilities/' . $name . '/run', $input );
 	}
 
 	/**
@@ -878,7 +957,7 @@ class AbilitySurfaceTest extends WP_UnitTestCase {
 	 * (including those a rest_pre_serve_request callback sends) and the echoed
 	 * body (after rest_pre_echo_response). serve() stops before both filters.
 	 *
-	 * @param array<string, mixed>|null $input Run input, sent as a JSON body.
+	 * @param array<string, mixed>|null $input Run input: the query string for GET, a JSON body otherwise.
 	 * @return array{status: int, headers: array<string, string>, body: string}
 	 */
 	private function serve_http( string $method, string $route, ?array $input = null ): array {
@@ -894,7 +973,9 @@ class AbilitySurfaceTest extends WP_UnitTestCase {
 		$_SERVER['REQUEST_METHOD'] = $method;
 		unset( $_SERVER['CONTENT_TYPE'] );
 		$HTTP_RAW_POST_DATA = '';
-		if ( null !== $input ) {
+		if ( null !== $input && 'GET' === $method ) {
+			$_GET = $this->query_params( $input );
+		} elseif ( null !== $input ) {
 			$_SERVER['CONTENT_TYPE'] = 'application/json';
 			$HTTP_RAW_POST_DATA      = (string) wp_json_encode( array( 'input' => (object) $input ) );
 		}

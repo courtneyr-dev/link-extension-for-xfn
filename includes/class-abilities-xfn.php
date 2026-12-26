@@ -96,6 +96,8 @@ class XFN_Content_Abilities {
 				'meta'                => [
 					'show_in_rest' => true,
 					'version'      => '1.0.0',
+					// Saving a published post queues pingbacks and update service pings.
+					'annotations'  => [ 'open_world' => true ],
 					'mcp'          => [ 'type' => 'tool' ],
 				],
 			]
@@ -146,6 +148,8 @@ class XFN_Content_Abilities {
 				'meta'                => [
 					'show_in_rest' => true,
 					'version'      => '1.0.0',
+					// Saving a published post queues pingbacks and update service pings.
+					'annotations'  => [ 'open_world' => true ],
 					'mcp'          => [ 'type' => 'tool' ],
 				],
 			]
@@ -170,6 +174,8 @@ class XFN_Content_Abilities {
 							'description' => 'Optional post ID. If omitted, scans all published posts.',
 						],
 					],
+					// A GET request can't send an empty object, so no input means the whole site.
+					'default'    => [],
 				],
 				'output_schema'       => [
 					'type'       => 'object',
@@ -197,6 +203,12 @@ class XFN_Content_Abilities {
 				'meta'                => [
 					'show_in_rest' => true,
 					'version'      => '1.0.0',
+					'annotations'  => [
+						'readonly'    => true,
+						'destructive' => false,
+						'idempotent'  => true,
+						'open_world'  => false,
+					],
 					'mcp'          => [
 						'type' => 'resource',
 						// Resource reads carry no ability input, so this URI resolves to
@@ -246,6 +258,12 @@ class XFN_Content_Abilities {
 				'meta'                => [
 					'show_in_rest' => true,
 					'version'      => '1.0.0',
+					'annotations'  => [
+						'readonly'    => true,
+						'destructive' => false,
+						'idempotent'  => true,
+						'open_world'  => false,
+					],
 					'mcp'          => [ 'type' => 'tool' ],
 				],
 			]
@@ -301,6 +319,8 @@ class XFN_Content_Abilities {
 				'meta'                => [
 					'show_in_rest' => true,
 					'version'      => '1.0.0',
+					// Sends the URL and context to the site's AI provider when there is one.
+					'annotations'  => [ 'open_world' => true ],
 					'mcp'          => [ 'type' => 'tool' ],
 				],
 			]

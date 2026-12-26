@@ -7,9 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Every `xfn/` ability declares `open_world`, the annotation WordPress 7.3 adds. It's true for `xfn/add-relationship` and `xfn/remove-relationship`, because saving a published post queues pingbacks, and for `xfn/suggest-relationship`, which can call an AI provider. It's false for the other six.
+
 ### Changed
 
 - The Relationship Directory shows a read-only preview in the block editor. Change the search, filter and link limit settings in the sidebar.
+- `xfn/get-relationships`, `xfn/get-meta-relationships` and `xfn/validate-relationships` declare `readonly`, so their REST run routes take GET. A POST to them now returns 405. `xfn/get-relationships` with no input scans the whole site.
 
 ### Fixed
 
