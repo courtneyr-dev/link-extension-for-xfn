@@ -25,6 +25,9 @@
   padding: 0.5rem 0.75rem;
   background: var(--xfn-tooltip-bg, Canvas);
   color: var(--xfn-tooltip-color, CanvasText);
+  // WordPress 7.2 can clip a heading's or paragraph's background to its text.
+  // That sets a transparent text fill, which the tooltip would inherit.
+  -webkit-text-fill-color: currentcolor;
   border: 1px solid var(--xfn-tooltip-color, CanvasText);
   border-radius: 0.25rem;
   max-width: min(20rem, 90vw);

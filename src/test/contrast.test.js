@@ -174,6 +174,32 @@ for ( const [ name, [ background, color, block ] ] of Object.entries(
 	} );
 }
 
+// WordPress 7.2 can clip a heading's background to its text, which makes the
+// text fill transparent. The tooltip sits inside the link, so it inherits that.
+test( 'tooltip words stay visible in a heading clipped to its text', async () => {
+	const tooltipCss = readFileSync(
+		new URL( '../../build/interactivity/tooltip.css', import.meta.url ),
+		'utf8'
+	);
+	const page = await browser.newPage();
+	await page.setContent(
+		`<style>${ tooltipCss }</style>
+		<h2 style="background-image:linear-gradient(90deg,#b00020,#0040c0);background-clip:text;-webkit-background-clip:text;-webkit-text-fill-color:transparent;">
+			<a class="xfn-tooltip-anchor" href="#a">Alice<span class="xfn-tooltip" role="tooltip"><span class="xfn-tooltip__content xfn-pills"><span class="xfn-pill xfn-pill-friend">friend</span></span></span></a>
+		</h2>`
+	);
+	const [ fill, color ] = await page
+		.locator( '.xfn-pill' )
+		.evaluate( ( pill ) => [
+			window.getComputedStyle( pill ).webkitTextFillColor,
+			window.getComputedStyle( pill ).color,
+		] );
+	const ratio = await page.evaluate( measure, [ '.xfn-pill', null ] );
+	await page.close();
+	assert.equal( fill, color, 'The words are painted in their own color.' );
+	assert.ok( ratio >= 4.5, `Tooltip text is ${ ratio.toFixed( 2 ) }:1` );
+} );
+
 test( 'transparent directory search keeps the surrounding ink in dark sections', async () => {
 	const page = await browser.newPage();
 	await page.setContent(
