@@ -83,7 +83,7 @@ Set up at least 3 test environments:
 
 | Software | Version | Notes |
 |----------|---------|-------|
-| WordPress | 6.9+ | Test on 6.9, 7.0, 7.1, trunk |
+| WordPress | 6.9+ | Test on 6.9, 7.0, 7.2, trunk |
 | PHP | 8.2+ | Test on 8.2, 8.3, 8.4 (CI matrix) |
 | MySQL | 5.7+ or MariaDB 10.3+ | Standard |
 | Node.js | 18+ | For development testing |
@@ -784,7 +784,7 @@ flag holds them off by design — relationships still save and publish.
 
 ---
 
-#### Test Case 6.3: WordPress 7.1
+#### Test Case 6.3: WordPress 7.2
 **Priority**: Critical (current "Tested up to" ceiling)
 
 [Same steps as 6.1]
