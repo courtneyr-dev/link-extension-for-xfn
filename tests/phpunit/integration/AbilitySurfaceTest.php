@@ -35,8 +35,8 @@ use XFN_Meta_Mirror;
  * 3. That no ability hands back a secret or non-public content, for any role.
  *    Every ability runs as every role over PHP and REST, denied runs and
  *    writes included (writes on throwaway posts, each given the link URL
- *    seeded on that post, and on a peer author's post; suggest through the
- *    AI stub, whose prompts are scanned too). A write by a role that may
+ *    seeded on that post, and on a peer author's post; suggest through a
+ *    fake AI provider, whose prompts are scanned too). A write by a role that may
  *    edit the post must answer success true, so the scan sees real writes.
  *    Each WP_Error code's messages and data, the REST list and each
  *    ability's REST detail per role, and every REST body and header are
@@ -231,7 +231,10 @@ class AbilitySurfaceTest extends WP_UnitTestCase {
 			$this->markTestSkipped( 'Abilities API not available on this WordPress version (needs 6.9+).' );
 		}
 
-		\XFN_Test_AI_Client_Stub::reset();
+		if ( function_exists( 'wp_ai_client_prompt' ) ) {
+			\XFN_Fake_Text_Provider::install();
+			update_option( 'lexfn_enable_ai', true );
+		}
 
 		$this->users = array( 'anonymous' => 0 );
 		foreach ( array_slice( self::ROLES, 1 ) as $role ) {
@@ -267,6 +270,9 @@ class AbilitySurfaceTest extends WP_UnitTestCase {
 	}
 
 	public function tear_down(): void {
+		if ( class_exists( \WordPress\AiClient\AiClient::class ) ) {
+			\XFN_Fake_Text_Provider::uninstall();
+		}
 		global $wp_rest_server;
 		$wp_rest_server  = null;
 		$this->canaries  = array();
@@ -389,10 +395,11 @@ class AbilitySurfaceTest extends WP_UnitTestCase {
 	/**
 	 * open_world tells a client whether an ability may reach outside this site.
 	 * Each ability runs as an administrator on a published post, and the claim
-	 * must match what it did: sent an HTTP request, prompted the AI client, or
+	 * must match what it did: sent an HTTP request, prompted an AI provider, or
 	 * queued do_pings, which contacts linked sites and the update services.
 	 */
 	public function test_open_world_matches_what_each_ability_reaches(): void {
+		$this->skip_without_ai_client();
 		$requests = 0;
 		add_filter(
 			'pre_http_request',
@@ -412,7 +419,7 @@ class AbilitySurfaceTest extends WP_UnitTestCase {
 				$input['rels'] = array( 'colleague' );
 			}
 			wp_clear_scheduled_hook( 'do_pings' );
-			\XFN_Test_AI_Client_Stub::reset();
+			\XFN_Fake_Text_Provider::reset();
 			$requests = 0;
 
 			$result = $ability->execute( $input );
@@ -420,7 +427,7 @@ class AbilitySurfaceTest extends WP_UnitTestCase {
 			$this->assertNotFalse( $result['success'] ?? null, "{$name} did not run to completion." );
 
 			$declared[ $name ] = $ability->get_meta()['annotations']['open_world'] ?? null;
-			$reached[ $name ]  = $requests > 0 || array() !== \XFN_Test_AI_Client_Stub::$prompts || false !== wp_next_scheduled( 'do_pings' );
+			$reached[ $name ]  = $requests > 0 || array() !== \XFN_Fake_Text_Provider::$prompts || false !== wp_next_scheduled( 'do_pings' );
 		}
 
 		$this->assertSame( $reached, $declared, 'open_world must be true exactly for the abilities that reach outside the site.' );
@@ -570,6 +577,7 @@ class AbilitySurfaceTest extends WP_UnitTestCase {
 	// ── 3. No secrets ───────────────────────────────────────────────
 
 	public function test_no_ability_output_carries_a_seeded_canary(): void {
+		$this->skip_without_ai_client();
 		$post_ids = $this->seed_canaries();
 		$peer     = self::factory()->user->create( array( 'role' => 'author' ) );
 
@@ -623,8 +631,8 @@ class AbilitySurfaceTest extends WP_UnitTestCase {
 			$haystacks[ "php label {$name}" ] = $ability->get_label() . ' ' . $ability->get_description();
 		}
 		// Prompts leave the site, so they count as output.
-		$this->assertNotEmpty( \XFN_Test_AI_Client_Stub::$prompts, 'suggest-relationship never reached the AI client.' );
-		$haystacks['AI prompts'] = \XFN_Test_AI_Client_Stub::$prompts;
+		$this->assertNotEmpty( \XFN_Fake_Text_Provider::$prompts, 'suggest-relationship never reached the AI client.' );
+		$haystacks['AI prompts'] = \XFN_Fake_Text_Provider::$prompts;
 
 		$missing = array();
 		foreach ( array_keys( self::ROLE_MATRIX ) as $name ) {
@@ -678,6 +686,13 @@ class AbilitySurfaceTest extends WP_UnitTestCase {
 	}
 
 	// ── Helpers ─────────────────────────────────────────────────────
+
+	/** suggest-relationship only reaches a provider where core has an AI Client. */
+	private function skip_without_ai_client(): void {
+		if ( ! function_exists( 'wp_ai_client_prompt' ) ) {
+			$this->markTestSkipped( 'The AI Client arrived in WordPress 7.0.' );
+		}
+	}
 
 	/**
 	 * The surface callers depend on, keyed and sorted by ability name.
