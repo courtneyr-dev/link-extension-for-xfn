@@ -75,9 +75,7 @@ class XFN_Core_Abilities {
 					],
 				],
 				'execute_callback'    => [ $this, 'execute_set_relationships' ],
-				'permission_callback' => function () {
-					return current_user_can( 'edit_posts' );
-				},
+				'permission_callback' => [ XFN_Abilities_Manager::class, 'can_edit_target_post' ],
 				'meta'                => [
 					'show_in_rest' => true,
 					'version'      => '1.0.0',
@@ -180,9 +178,7 @@ class XFN_Core_Abilities {
 					],
 				],
 				'execute_callback'    => [ $this, 'execute_add_relationship' ],
-				'permission_callback' => function () {
-					return current_user_can( 'edit_posts' );
-				},
+				'permission_callback' => [ XFN_Abilities_Manager::class, 'can_edit_target_post' ],
 				'meta'                => [
 					'show_in_rest' => true,
 					'version'      => '1.0.0',
@@ -224,9 +220,7 @@ class XFN_Core_Abilities {
 					],
 				],
 				'execute_callback'    => [ $this, 'execute_remove_relationship' ],
-				'permission_callback' => function () {
-					return current_user_can( 'edit_posts' );
-				},
+				'permission_callback' => [ XFN_Abilities_Manager::class, 'can_edit_target_post' ],
 				'meta'                => [
 					'show_in_rest' => true,
 					'version'      => '1.0.0',

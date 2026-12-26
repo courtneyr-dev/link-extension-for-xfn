@@ -119,6 +119,28 @@ final class XFN_Abilities_Manager {
 	}
 
 	/**
+	 * Permission callback for the abilities that change one post.
+	 *
+	 * Checking the post here means a refused caller gets a 403, and a client
+	 * that asks before it runs anything gets the same answer. An ID with no
+	 * post behind it passes, so the ability can answer "Post not found."
+	 *
+	 * @since 1.3.0
+	 *
+	 * @param mixed $input Ability input.
+	 * @return bool Whether the current user may change the post.
+	 */
+	public static function can_edit_target_post( $input = null ): bool {
+		if ( ! current_user_can( 'edit_posts' ) ) {
+			return false;
+		}
+
+		$post_id = is_array( $input ) ? (int) ( $input['post_id'] ?? 0 ) : 0;
+
+		return $post_id < 1 || ! get_post( $post_id ) || current_user_can( 'edit_post', $post_id );
+	}
+
+	/**
 	 * Set each XFN ability's exposure on the MCP Adapter's default server.
 	 *
 	 * Read abilities in MCP_PUBLIC_ABILITIES are public. Every other XFN

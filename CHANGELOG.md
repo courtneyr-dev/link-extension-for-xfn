@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - The Relationship Directory marks All as pressed before the page scripts load.
+- The five abilities that change a post answer 403 when the caller can't edit that post. They used to answer 200 with `success: false`, which looked like it worked (#75). PHP callers get a `WP_Error` instead of the array.
 
 ## [1.2.0] - 2026-12-10
 
