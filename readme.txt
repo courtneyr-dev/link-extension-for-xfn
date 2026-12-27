@@ -3,7 +3,7 @@
 Contributors:      courane01
 Tags:              xfn, links, relationships, accessibility, gutenberg
 Tested up to:      7.2
-Stable tag:        1.2.0
+Stable tag:        1.3.0
 License:           GPLv2 or later
 License URI:       https://www.gnu.org/licenses/gpl-2.0.html
 Requires at least: 6.9
@@ -335,6 +335,15 @@ Frontend relationship tooltips require WordPress 7.0 or later. On WordPress 6.9 
 
 ## Changelog
 
+= 1.3.0 =
+* Added: the Relationship Directory shows a read-only preview in the block editor. Change its search, filter and link limit settings in the sidebar.
+* Added: deleting the plugin removes its settings and caches, on every site of a network. Your relationships stay in your posts.
+* Fixed: the Relationship Directory's search box keeps its border and hint text visible in dark sections, and All shows as selected before the page scripts load.
+* Fixed: relationship tooltips keep their words on a heading or paragraph whose background is clipped to its text, a WordPress 7.2 option.
+* Fixed: `xfn/suggest-relationship` can use the AI provider set up in WordPress 7.0+. It's off until you run `wp option update lexfn_enable_ai 1`, because it sends the URL and context to that provider and can cost money.
+* Fixed: the five abilities that change a post answer 403 when the caller can't edit that post. They used to answer 200 with `success: false`.
+* Changed: `xfn/get-relationships`, `xfn/get-meta-relationships` and `xfn/validate-relationships` take GET requests in the REST API. A POST to them now returns 405.
+
 = 1.2.0 =
 * Added: Optional Daymark sources in Settings > Link Extension for XFN to include selected Daymark subscriptions and rel=me profile links in the XFN Blogroll block (off by default).
 * Added: Games Collector documentation on the Works together page.
@@ -458,6 +467,9 @@ Full user documentation — installation, settings, common tasks, blocks, troubl
 *Testing on a disposable site:* Use the [XFN relationship test cases](https://github.com/courtneyr-dev/indieweb-test-data/tree/main/cases/xfn) to import synthetic examples.
 
 == Upgrade Notice ==
+
+= 1.3.0 =
+Adds an editor preview for the Relationship Directory and fixes its search box in dark sections. If a script runs the three read-only XFN abilities over the REST API, switch it from POST to GET. Your saved relationships don't change.
 
 = 1.2.0 =
 Adds optional Daymark blogroll and rel=me sources (off by default), Games Collector compatibility documentation, and WordPress 7.2 support.

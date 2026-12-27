@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-28
+
 ### Added
 
 - Every `xfn/` ability declares `open_world`, the annotation WordPress 7.3 adds. It's true for `xfn/add-relationship` and `xfn/remove-relationship`, because saving a published post queues pingbacks, and for `xfn/suggest-relationship`, which can call an AI provider. It's false for the other six.
@@ -20,6 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - The Relationship Directory marks All as pressed before the page scripts load.
+- The Relationship Directory's search box keeps its border and hint text visible in dark sections, on themes that set dark ink for form fields. The box is at least 44px tall.
 - The relationship tooltip keeps its words when the link sits in a heading or paragraph whose background is clipped to its text, a WordPress 7.2 option. The tooltip used to show empty pills there.
 - The five abilities that change a post answer 403 when the caller can't edit that post. They used to answer 200 with `success: false`, which looked like it worked (#75). PHP callers get a `WP_Error` instead of the array.
 - `xfn/suggest-relationship` can use the site's AI provider. It called `wp_ai_client()`, a function WordPress doesn't have, so every suggestion came from the built-in guesses. It now calls `wp_ai_client_prompt()` (WordPress 7.0+), and only when the new `lexfn_enable_ai` option is on, because a prompt sends the URL and context to the provider and can cost money. Turn it on with `wp option update lexfn_enable_ai 1`. `0`, `false`, `no` and `off` keep it off.

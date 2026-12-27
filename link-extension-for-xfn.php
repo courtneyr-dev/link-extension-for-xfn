@@ -3,7 +3,7 @@
  * Plugin Name:       Link Extension for XFN
  * Plugin URI:        https://github.com/courtneyr-dev/link-extension-for-xfn
  * Description:       Mark how you know the people you link to. Adds XFN relationship options to editor links, plus blogroll, badge, and directory blocks.
- * Version:           1.2.0
+ * Version:           1.3.0
  * Requires at least: 6.9
  * Requires PHP:      8.2
  * Author:            Courtney Robertson
@@ -20,7 +20,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 // Define plugin constants.
-define( 'XFN_LINK_EXTENSION_VERSION', '1.2.0' );
+define( 'XFN_LINK_EXTENSION_VERSION', '1.3.0' );
 define( 'XFN_LINK_EXTENSION_PLUGIN_FILE', __FILE__ );
 define( 'XFN_LINK_EXTENSION_PLUGIN_URL', plugin_dir_url( __FILE__ ) );
 define( 'XFN_LINK_EXTENSION_PLUGIN_PATH', plugin_dir_path( __FILE__ ) );
