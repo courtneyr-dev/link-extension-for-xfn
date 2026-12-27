@@ -299,7 +299,7 @@ The plugin intelligently manages the HTML `rel` attribute:
 
 ### Performance
 
-- Editor script under 5KB gzipped
+- Editor script under 6KB gzipped
 - Frontend: on WordPress 7.0+, the tooltip module and CSS load only on pages with XFN links
 - Uses WordPress core components for consistency
 - Smooth CSS animations without performance penalties

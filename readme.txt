@@ -202,7 +202,7 @@ The plugin intelligently manages the HTML rel attribute:
 * Relationships survive theme changes and plugin deactivation
 
 ### Performance Optimized
-* Editor script under 5KB gzipped
+* Editor script under 6KB gzipped
 * On WordPress 7.0+, a small tooltip script module and stylesheet load only on pages that contain XFN links
 * Uses WordPress core components for consistency
 * Smooth animations without performance penalties
@@ -328,7 +328,7 @@ Frontend relationship tooltips require WordPress 7.0 or later. On WordPress 6.9 
 
 ### Screen reader compatibility with collapsible interface
 
-1. **Test with multiple screen readers**: NVDA, JAWS, and VoiceOver are all supported
+1. **Know what is built in**: Each section toggle is a button that tells screen readers whether its section is open
 2. **Check expansion announcements**: Section state changes should be announced
 3. **Verify ARIA states**: All collapsible elements should have proper ARIA attributes
 4. **Update screen reader**: Ensure you're using a current version of your screen reader

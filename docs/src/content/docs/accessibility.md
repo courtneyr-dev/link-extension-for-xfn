@@ -25,7 +25,7 @@ The directory's interactive controls use native semantics: the search field is a
 
 ## What testing exists in the repo
 
-- The readme and changelog claim WCAG 2.2 AA compliance and testing with NVDA, JAWS, and VoiceOver. These claims are self-asserted by the project; the repo contains no third-party audit artifact, so this documentation describes them without certifying them.
+- The changelog entry for the first release claims WCAG 2.2 AA compliance and testing with NVDA, JAWS, and VoiceOver. The repo holds no record of those tests and no third-party audit, so treat both claims as unproven.
 - The PHPUnit suite covers plugin logic (feature flags, meta mirror, blocks, interactivity) but there is no automated accessibility test suite.
 
 ## What still needs testing
