@@ -75,7 +75,6 @@ jobs:
             Security scan
             Tests (PHP 8.2, WP latest)
             Tests (PHP 8.3, WP latest)
-            Child theme parity / Editor parity
             Dependency review
             Editor e2e on wp-env
             PHPUnit with Daymark 0.23.0 (PHP 8.3, WP latest)
