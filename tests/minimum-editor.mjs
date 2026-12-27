@@ -55,7 +55,12 @@ try {
 			title: 'Oldest WordPress',
 			status: 'publish',
 		} );
-		await dispatch( 'core/editor' ).savePost();
+		await Promise.race( [
+			dispatch( 'core/editor' ).savePost(),
+			new Promise( ( resolve, reject ) =>
+				setTimeout( () => reject( new Error( 'The post took over 30 seconds to save' ) ), 30_000 )
+			),
+		] );
 		return {
 			saved: select( 'core/editor' ).didPostSaveRequestSucceed(),
 			id: select( 'core/editor' ).getCurrentPostId(),

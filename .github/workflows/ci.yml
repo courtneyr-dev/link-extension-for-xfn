@@ -244,6 +244,7 @@ jobs:
     permissions:
       contents: read
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     env:
       MIN_PHP: ${{ needs.minimums.outputs.php }}
       MIN_WP: ${{ needs.minimums.outputs.wp }}
