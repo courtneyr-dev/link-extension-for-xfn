@@ -39,10 +39,17 @@ export async function logIn( contextOptions = {} ) {
 	page.setDefaultTimeout( 15000 );
 	try {
 		await page.goto( `${ BASE_URL }/wp-login.php` );
-		await page.fill( '#user_login', process.env.XFN_E2E_USER );
-		await page.fill( '#user_pass', process.env.XFN_E2E_PASS );
-		await page.click( '#wp-submit' );
-		await page.waitForURL( /\/wp-admin\// );
+		// Post the form. When someone is already signed in, the login page's script empties the
+		// password field just after it loads, and a test that filled it in can't submit.
+		await page.request.post( `${ BASE_URL }/wp-login.php`, {
+			form: {
+				log: process.env.XFN_E2E_USER,
+				pwd: process.env.XFN_E2E_PASS,
+				testcookie: '1',
+			},
+		} );
+		await page.goto( `${ BASE_URL }/wp-admin/` );
+		assert.match( page.url(), /\/wp-admin\//, 'The login failed' );
 	} catch ( error ) {
 		// Close the browser, or its process keeps the test run from exiting.
 		await browser.close();

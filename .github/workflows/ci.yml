@@ -244,6 +244,7 @@ jobs:
     permissions:
       contents: read
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     env:
       MIN_PHP: ${{ needs.minimums.outputs.php }}
       MIN_WP: ${{ needs.minimums.outputs.wp }}
@@ -334,3 +335,20 @@ jobs:
                   failed = True
           sys.exit(1 if failed else 0)
           PY
+
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+
+      - name: Install the Playground CLI and Chromium
+        # The CLI goes outside the repository: only this job uses it.
+        run: |
+          npm ci --ignore-scripts
+          npx playwright install --with-deps chromium
+          npm install --prefix "$RUNNER_TEMP/playground" --ignore-scripts --no-audit --no-fund @wp-playground/cli@3.1.68
+
+      - name: Use the block editor on the declared minimum
+        env:
+          PLAYGROUND_CLI: ${{ runner.temp }}/playground/node_modules/.bin/wp-playground-cli
+        run: bash tests/minimum-editor.sh "$MIN_WP" "$MIN_PHP"
