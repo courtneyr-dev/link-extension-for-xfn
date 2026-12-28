@@ -17,8 +17,6 @@ Bloggers, IndieWeb users, and site owners who want semantic, human-readable rela
 
 ## Before you install
 
-As of version 1.0.4, the plugin requires:
-
 - WordPress 6.9 or higher (frontend tooltips need WordPress 7.0 or later).
 - PHP 8.2 or higher.
 - The block editor — the plugin doesn't use or restore the classic Link Manager.
