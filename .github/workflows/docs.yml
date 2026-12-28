@@ -2,10 +2,10 @@ name: Docs
 
 on:
   pull_request:
-    paths: ['docs/**', '.github/workflows/docs.yml']
+    paths: ['docs/**', '.github/workflows/docs.yml', 'link-extension-for-xfn.php']
   push:
     branches: [main]
-    paths: ['docs/**', '.github/workflows/docs.yml']
+    paths: ['docs/**', '.github/workflows/docs.yml', 'link-extension-for-xfn.php']
   workflow_dispatch:
 
 env:
