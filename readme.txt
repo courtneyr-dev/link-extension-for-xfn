@@ -310,8 +310,8 @@ Frontend relationship tooltips require WordPress 7.0 or later. On WordPress 6.9 
 
 ### 1.1.2
 
-* **User guide.** The guide covers the three blocks, tooltips, Outpost and MCP. It corrects two details about how the plugin works. WordPress 7.0 and later load tooltip assets on public pages, and `_xfn_relationships` stores a copy of the relationships in post metadata.
-* **Requirements.** The README, CONTRIBUTING and SUPPORT files now state WordPress 6.9+, PHP 8.2+ and Node.js 18.12+.
+* **Directory readme.** The readme covers the three blocks, tooltips, Outpost and MCP. It explains how WordPress 7.0 and later load tooltip assets on public pages and how `_xfn_relationships` stores a copy of relationships in post metadata.
+* **Requirements.** The README, CONTRIBUTING and SUPPORT files list WordPress 6.9 or later. CONTRIBUTING lists PHP 8.2 and Node.js 18 as minimums. The directory readme specifies Node.js 18.12 or later for builds.
 * **Screenshots.** New screenshots 1, 5, 6 and 7 show the current demo page, Blogroll, Relationship Badge and Relationship Directory.
 * **Directory release.** This is the first WordPress.org release since 1.0.5, so it also delivers everything in 1.1.0 (GitHub only) through 1.1.1. No code changes.
 
@@ -376,7 +376,7 @@ Frontend relationship tooltips require WordPress 7.0 or later. On WordPress 6.9 
 ### 1.0.2
 
 * **Embedded media.** You can edit relationships on Embed blocks in the sidebar. A server-side filter adds the XFN attributes to the published markup.
-* **Playground.** The blueprint opens a demonstration of inline links and linked blocks. The guide now includes Embed examples.
+* **Playground.** This release adds a blueprint with examples of inline links and linked blocks. The guide adds Embed examples.
 
 ### 1.0.1
 
@@ -408,14 +408,14 @@ Documentation and screenshots only. Sites coming from 1.0.x also get 1.1.1, whic
 1. In the WordPress dashboard, open **Plugins → Add Plugin**.
 2. Search for **Link Extension for XFN**. Select **Install Now**, then **Activate**.
 3. Open a draft with a text link. Select the link and open **Advanced → XFN** (3).
-4. For links on entire blocks, turn on **Inspector Controls** under **Settings → Link Extension for XFN** (2).
+4. To add relationships to links on whole blocks, check **Inspector Controls** under **Settings → Link Extension for XFN** (2). Select **Save Changes** and refresh any open editor windows.
 
 For a disposable test site, [import the XFN relationship examples](https://github.com/courtneyr-dev/indieweb-test-data/tree/main/cases/xfn).
 
 == Screenshots ==
 
 1. Focus on a link in the Playground example to see the relationships in a tooltip.
-2. Link Extension for XFN settings with the optional Inspector Controls switch.
+2. The Inspector Controls checkbox in Link Extension for XFN settings.
 3. Advanced link settings with XFN choices and a count of the selected relationships.
 4. A Button block with Friend, Met and Colleague selected in the sidebar.
 5. XFN Blogroll groups links by relationship and shows the number in each group.
