@@ -13,23 +13,23 @@ Mark how you know the people you link to. Adds XFN relationship options to edito
 
 == Description ==
 
-Link to a friend’s site and record how you know each other. In a paragraph, link their name and open **Advanced → XFN** in the link editor (3). Choose **Friend**. If you’ve met in person, also select **Met**. WordPress saves both relationships on that link, alongside values such as `nofollow`.
+Link to a friend’s site and record how you know each other. In a paragraph, link their name and open **Advanced → XFN** in the link editor (screenshot 3). Choose **Friend**. If you’ve met in person, also select **Met**. WordPress saves both relationships on that link, alongside values such as `nofollow`.
 
-XFN stands for XHTML Friends Network. Each link carries its relationships in the HTML `rel` attribute. You can use those links to build a blogroll or let readers filter a directory by relationship (7).
+XFN stands for XHTML Friends Network. Each link carries its relationships in the HTML `rel` attribute. You can use those links to build a blogroll or let readers filter a directory by relationship (screenshot 7).
 
 [Read the Link Extension for XFN guide](https://courtneyr-dev.github.io/link-extension-for-xfn/) or [follow the inline link example](https://courtneyr-dev.github.io/link-extension-for-xfn/getting-started/#first-task-tag-an-inline-link).
 
 ### Where to edit relationships
 
 * **Text links.** Open Advanced → XFN in a paragraph, heading or list. This works as soon as you activate the plugin.
-* **Block links.** Turn on **Inspector Controls** under **Settings → Link Extension for XFN** (2). Select a linked Button, Image or Navigation Link to open the XFN Relationships panel (4). The panel also supports Site Logo, Post Title, Query Title, Embed and other blocks with a link URL.
+* **Block links.** Turn on **Inspector Controls** under **Settings → Link Extension for XFN** (screenshot 2). Select a linked Button, Image or Navigation Link to open the XFN Relationships panel (screenshot 4). The panel also supports Site Logo, Post Title, Query Title, Embed and other blocks with a link URL.
 
 ### Blocks and frontend display
 
-* **XFN Blogroll.** List links from public posts and group them by relationship or domain (5).
-* **Relationship Badge.** Show the relationships you’ve assigned to one URL (6).
-* **Relationship Directory.** Give readers a search box and relationship filters (7).
-* **Tooltips.** On WordPress 7.0 or later, readers can focus an XFN link or hover over it to see its relationships (1).
+* **XFN Blogroll.** List links from public posts and group them by relationship or domain (screenshot 5).
+* **Relationship Badge.** Show the relationships you’ve assigned to one URL (screenshot 6).
+* **Relationship Directory.** Give readers a search box and relationship filters (screenshot 7).
+* **Tooltips.** On WordPress 7.0 or later, readers can focus an XFN link or hover over it to see its relationships (screenshot 1).
 
 The Blogroll and Relationship Badge offer two block styles, Pills (default) and Plain labels; a Blogroll grouped by relationship prints no pills, so it looks the same in both styles.
 Pills and the block text, borders, and filters take their colors and type from the active theme, and each block offers color, typography, spacing, and border controls. Themes can recolor pills with the custom properties `--xfn-pill-bg`, `--xfn-pill-border` and `--xfn-pill-color`, on `.xfn-pill` or per relationship (`.xfn-pill-friend`, `.xfn-pill-met`, and so on).
@@ -407,8 +407,8 @@ Documentation and screenshots only. Sites coming from 1.0.x also get 1.1.1, whic
 
 1. In the WordPress dashboard, open **Plugins → Add Plugin**.
 2. Search for **Link Extension for XFN**. Select **Install Now**, then **Activate**.
-3. Open a draft with a text link. Select the link and open **Advanced → XFN** (3).
-4. To add relationships to links on whole blocks, check **Inspector Controls** under **Settings → Link Extension for XFN** (2). Select **Save Changes** and refresh any open editor windows.
+3. Open a draft with a text link. Select the link and open **Advanced → XFN** (screenshot 3).
+4. To add relationships to links on whole blocks, check **Inspector Controls** under **Settings → Link Extension for XFN** (screenshot 2). Select **Save Changes** and refresh any open editor windows.
 
 For a disposable test site, [import the XFN relationship examples](https://github.com/courtneyr-dev/indieweb-test-data/tree/main/cases/xfn).
 
