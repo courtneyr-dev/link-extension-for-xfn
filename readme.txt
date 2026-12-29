@@ -13,35 +13,23 @@ Mark how you know the people you link to. Adds XFN relationship options to edito
 
 == Description ==
 
-The XFN Relationship Link Extension seamlessly integrates XFN (XHTML Friends Network) relationship options into WordPress's native link interface. This plugin enhances every block that supports links—including Paragraph, Button, Navigation, List, and more—with comprehensive relationship tagging capabilities through an intuitive collapsible interface.
+Link to a friend’s site and record how you know each other. In a paragraph, link their name and open **Advanced → XFN** in the link editor (3). Choose **Friend**. If you’ve met in person, also select **Met**. WordPress saves both relationships on that link, alongside values such as `nofollow`.
 
-XFN is a simple way to represent human relationships using hyperlinks. By adding XFN relationships to your links, you can indicate how you're connected to the people and organizations you link to, creating a more semantic and meaningful web.
+XFN stands for XHTML Friends Network. Each link carries its relationships in the HTML `rel` attribute. You can use those links to build a blogroll or let readers filter a directory by relationship (7).
 
-## Key Features
+[Read the Link Extension for XFN guide](https://courtneyr-dev.github.io/link-extension-for-xfn/) or [follow the inline link example](https://courtneyr-dev.github.io/link-extension-for-xfn/getting-started/#first-task-tag-an-inline-link).
 
-### Complete XFN 1.1 Specification Support
-This plugin implements the full XFN 1.1 specification with all relationship categories:
+### Where to edit relationships
 
-* **Friendship relationships**: contact, acquaintance, friend
-* **Physical relationships**: met (have you met this person?)
-* **Professional relationships**: co-worker, colleague
-* **Geographical relationships**: co-resident, neighbor
-* **Family relationships**: child, parent, sibling, spouse, kin
-* **Romantic relationships**: muse, crush, date, sweetheart
-* **Identity relationships**: me (link to yourself)
-
-### Dual Interface Integration with Collapsible Design
-The plugin provides XFN controls in two convenient locations, both featuring a clean collapsible interface:
-
-* **Link Advanced Panel** (Always enabled): Collapsible XFN section in link popovers for inline links - works immediately after installation
-* **Inspector Controls** (Optional): Panel in the block sidebar for Button, Image, Navigation Link, Site Logo, Post Title, Query Title, and Embed blocks, plus other blocks with a link URL attribute - enable in Settings → Link Extension for XFN
+* **Text links.** Open Advanced → XFN in a paragraph, heading or list. This works as soon as you activate the plugin.
+* **Block links.** Turn on **Inspector Controls** under **Settings → Link Extension for XFN** (2). Select a linked Button, Image or Navigation Link to open the XFN Relationships panel (4). The panel also supports Site Logo, Post Title, Query Title, Embed and other blocks with a link URL.
 
 ### Blocks and frontend display
 
-* **XFN Blogroll**: lists every XFN-tagged link on the site, grouped by relationship or domain.
-* **Relationship Badge**: shows the relationships for one URL as pills.
-* **Relationship Directory**: a searchable list with relationship filters.
-* **Tooltips** (WordPress 7.0+): hover or focus an XFN link to see its relationships.
+* **XFN Blogroll.** List links from public posts and group them by relationship or domain (5).
+* **Relationship Badge.** Show the relationships you’ve assigned to one URL (6).
+* **Relationship Directory.** Give readers a search box and relationship filters (7).
+* **Tooltips.** On WordPress 7.0 or later, readers can focus an XFN link or hover over it to see its relationships (1).
 
 The Blogroll and Relationship Badge offer two block styles, Pills (default) and Plain labels; a Blogroll grouped by relationship prints no pills, so it looks the same in both styles.
 Pills and the block text, borders, and filters take their colors and type from the active theme, and each block offers color, typography, spacing, and border controls. Themes can recolor pills with the custom properties `--xfn-pill-bg`, `--xfn-pill-border` and `--xfn-pill-color`, on `.xfn-pill` or per relationship (`.xfn-pill-friend`, `.xfn-pill-met`, and so on).
@@ -52,51 +40,13 @@ Pills and the block text, borders, and filters take their colors and type from t
 * `xfn/suggest-relationship` guesses from the URL and context on your own site. To use the AI provider set up in WordPress 7.0+ instead, turn it on with `wp option update lexfn_enable_ai 1`. It then sends the URL and up to 500 characters of context to that provider, at most 20 times per user per hour. WordPress adds your site's address and WordPress version to the request. Off by default.
 * Outpost's Micropub `mp-xfn` property becomes XFN relationships on the matching link.
 
-### Seamless Integration with WordPress
-The plugin extends the existing link interfaces without disrupting your workflow:
+### Edit a relationship
 
-* Works with Paragraph, Button, Navigation, List, Embed, and all other link-supporting blocks
-* Compatible with both Post Editor and Site Editor
-* Preserves existing rel attributes (nofollow, noopener, noreferrer)
-* No configuration required - works immediately after activation
-* Clean collapsible interface matches WordPress design patterns
+1. Select an existing text link and open **Advanced → XFN**.
+2. Change the relationship. Check the selected labels, then apply the change.
+3. Save the draft. In the preview, check that the link still goes to the right site.
 
-### Advanced User Interface with Collapsible Sections
-The relationship selection interface is designed for optimal usability with modern collapsible design:
-
-* **Collapsible XFN sections**: Clean toggle buttons with expand/collapse animation
-* **Visual relationship pills**: Labeled indicators show active relationships at a glance
-* **Count badges**: Quickly see how many relationships are active without expanding
-* **Intelligent grouping**: Related options are logically organized by category within sections
-* **Button groups**: Modern toggle-style buttons for easy relationship selection
-* **Mutual exclusivity**: Button groups prevent conflicting relationships (e.g., can't be both "friend" and "acquaintance")
-* **Multi-selection support**: Checkbox-style groups allow multiple compatible relationships
-* **Real-time validation**: Prevents invalid relationship combinations
-* **Smooth animations**: Fluid expand/collapse transitions
-
-## How to Add XFN Relationships to Links
-
-### Quick Start
-
-After installation, XFN options are immediately available for inline links (links within paragraphs, headings, lists).
-
-To use XFN with block-level links (Button, Image, Navigation Link, Site Logo, Post Title, Query Title, Embed), go to **Settings → Link Extension for XFN** and enable **Inspector Controls**.
-
-### Method 1: Using Link Advanced Panel (Always Available)
-1. Create or edit an inline link in any block (Paragraph, List, etc.)
-2. In the link popover, click "Advanced" to expand additional options
-3. Find the "XFN" collapsible section and click to expand
-4. Select relationships using the organized button groups
-5. See your active relationships in the summary pills
-6. Click "Apply" to save your XFN relationships
-
-### Method 2: Using Inspector Controls (Enable in Settings)
-1. Go to Settings → Link Extension for XFN and enable Inspector Controls
-2. Select a Button, Image, Navigation Link, or Embed block (or another block with a link URL)
-3. Look in the right sidebar - "XFN Relationships" panel opens by default
-4. Select relationships using radio buttons and checkboxes organized by category
-5. Relationships save automatically as you select them
-6. View active relationships in the summary section as labeled pills
+For a block link, [enable the sidebar controls](https://courtneyr-dev.github.io/link-extension-for-xfn/common-tasks/#enable-the-inspector-controls-panel) and select the block. The panel applies each change as you choose it. Save the draft to keep your changes.
 
 ## Understanding XFN Relationship Categories
 
@@ -198,14 +148,13 @@ The plugin intelligently manages the HTML rel attribute:
 * Relationships live in the standard HTML rel attribute of each link
 * The plugin also keeps a `_xfn_relationships` post meta mirror, which its abilities and the Outpost integration use
 * No custom database tables
-* Compatible with all WordPress import/export tools
+* Standard WordPress exports include the relationships in the link markup.
 * Relationships survive theme changes and plugin deactivation
 
 ### Performance Optimized
 * Editor script under 6KB gzipped
 * On WordPress 7.0+, a small tooltip script module and stylesheet load only on pages that contain XFN links
 * Uses WordPress core components for consistency
-* Smooth animations without performance penalties
 
 ## Migration from Other XFN Plugins
 
@@ -335,136 +284,110 @@ Frontend relationship tooltips require WordPress 7.0 or later. On WordPress 6.9 
 
 ## Changelog
 
-= 1.3.0 =
-* Added: the Relationship Directory shows a read-only preview in the block editor. Change its search, filter and link limit settings in the sidebar.
-* Added: deleting the plugin removes its settings and caches, on every site of a network. Your relationships stay in your posts.
-* Fixed: the Relationship Directory's search box keeps its border and hint text visible in dark sections, and All shows as selected before the page scripts load.
-* Fixed: relationship tooltips keep their words on a heading or paragraph whose background is clipped to its text, a WordPress 7.2 option.
-* Fixed: `xfn/suggest-relationship` can use the AI provider set up in WordPress 7.0+. It's off until you run `wp option update lexfn_enable_ai 1`, because it sends the URL and context to that provider and can cost money.
-* Fixed: the five abilities that change a post answer 403 when the caller can't edit that post. They used to answer 200 with `success: false`.
-* Changed: `xfn/get-relationships`, `xfn/get-meta-relationships` and `xfn/validate-relationships` take GET requests in the REST API. A POST to them now returns 405.
+### 1.3.0
 
-= 1.2.0 =
-* Added: Optional Daymark sources in Settings > Link Extension for XFN to include selected Daymark subscriptions and rel=me profile links in the XFN Blogroll block (off by default).
-* Added: Games Collector documentation on the Works together page.
-* Tested with WordPress 7.2.
+* **Relationship Directory preview.** See your directory while you edit a post. Use the sidebar to change search, filters and the number of links. [Add a relationship directory](https://courtneyr-dev.github.io/link-extension-for-xfn/common-tasks/#add-a-site-wide-relationship-directory).
+* **Dark backgrounds.** The directory search box keeps its border and hint text. The All filter shows its selected state before the scripts load.
+* **Readable tooltips.** Relationship labels stay visible when you clip a background to the text of a heading or paragraph in WordPress 7.2.
+* **Plugin removal.** Deleting the plugin clears its settings and caches on each site in the network. The relationships in your posts stay in place.
+* **Optional AI suggestions.** `xfn/suggest-relationship` can use the AI provider you configure in WordPress 7.0 or later. Running `wp option update lexfn_enable_ai 1` turns it on. It sends the URL and context to your provider and may incur charges. The default is off.
+* **Editing permissions.** The five abilities that change a post now return HTTP 403 if you can’t edit it. They previously returned HTTP 200 with `success: false`.
+* **REST requests.** Use GET for `xfn/get-relationships`, `xfn/get-meta-relationships` and `xfn/validate-relationships`. POST returns HTTP 405.
 
-= 1.1.3 =
-* New: the XFN Blogroll and Relationship Badge blocks have two block styles, Pills (default, the existing look) and Plain labels (relationships as plain text). A Blogroll grouped by relationship prints no pills, so it looks the same in both styles.
-* New: pill colors are CSS custom properties (`--xfn-pill-bg`, `--xfn-pill-border`, `--xfn-pill-color`) with the same default values. Each relationship class sets them on the pill, so a theme overrides them from a selector such as `.wp-block-xfn-blogroll .xfn-pill`.
-* Fixed: the Relationship Badge sits in the content column instead of at the page edge. Both blocks show a server-rendered preview in the editor.
-* Privacy: the Blogroll, Relationship Badge, Relationship Directory and `xfn/get-relationships` list links only from published, password-free, publicly viewable posts, and stop listing a post as soon as it changes status. The REST API returns `_xfn_relationships` for a password-protected post only to users who can edit it. `xfn/get-meta-relationships` and `xfn/get-relationships` with a `post_id` refuse a non-public post for every caller.
-* Removed: an unused front-end script (`build/view.js`). No page loaded it, because the block that declared it is never registered.
+### 1.2.0
 
-= 1.1.2 =
-* Documentation: the readme now covers the three blocks, tooltips, the Outpost integration and the MCP abilities, and corrects two statements that were wrong: tooltip assets load on public pages (WordPress 7.0+), and the plugin keeps a `_xfn_relationships` post meta mirror.
-* Documentation: the README, CONTRIBUTING and SUPPORT files now state WordPress 6.9+, PHP 8.2+ and Node.js 18.12+.
-* Screenshots: new screenshots 1, 5, 6 and 7 show the current demo page, Blogroll, Relationship Badge and Relationship Directory.
-* Versioning: this is the first WordPress.org release since 1.0.5, so it also delivers everything in 1.1.0 (GitHub only) through 1.1.1. No code changes.
+* **Daymark links.** Under Settings → Link Extension for XFN, you can include selected Daymark subscriptions and `rel="me"` profiles in your [XFN Blogroll](https://courtneyr-dev.github.io/link-extension-for-xfn/common-tasks/#display-a-blogroll-of-xfn-linked-sites). Both sources start off.
+* **Games Collector.** The Works together guide now covers the integration.
+* **Compatibility.** Tested with WordPress 7.2.
 
-= 1.1.1 =
-* Changed: the three read abilities (`xfn/get-relationships`, `xfn/validate-relationships`, `xfn/get-meta-relationships`) are now available to MCP clients through the MCP Adapter's default server on every site. Writes and `xfn/suggest-relationship` (which can call an AI provider) are explicitly kept off MCP.
-* Removed: the WP Pinch integration. Before, every XFN ability, writes included, became MCP-public when WP Pinch was active, and none was public otherwise.
-* Versioning: 1.1.1 follows the GitHub-only v1.1.0 release of 2026-07-03; releases 1.0.6 to 1.0.8 came after it, so this release moves the version above every published one.
+### 1.1.3
 
-= 1.0.8 =
-* Improved: the Relationship Directory's search field now has an associated `<label>` instead of relying on the placeholder alone.
-* Improved: frontend tooltips are now linked to their anchor with `aria-describedby`, and stay hidden before hydration and with JavaScript disabled via a literal `hidden` attribute alongside the existing Interactivity binding.
-* Improved: tooltips no longer disappear when the pointer moves from the link onto them — the hover handlers moved to the wrapping element and `pointer-events: none` was removed, and long tooltips now wrap instead of overflowing (WCAG 1.4.13 hoverable content).
-* Improved: the family-relationship pills (child, parent, sibling, spouse, kin) now use a darker orange (#9a3f00) and a larger 0.75rem size, bringing their contrast up to WCAG AA for small text.
-* Improved: the Relationship Directory's filter chips now report their pressed state via `aria-pressed`, meet the 24x24px minimum target size, and a screen-reader-only status region announces how many relationships are shown as filters change.
-* Improved: links whose visible text was a bare URL (Blogroll, Relationship Directory, Relationship Badge) now show the host and path instead, while the underlying `href` is unchanged.
+* **Block styles.** The XFN Blogroll and Relationship Badge blocks have two block styles, Pills (default, the existing look) and Plain labels (relationships as plain text). A Blogroll grouped by relationship prints no pills, so it looks the same in both styles.
+* **Theme colors.** Pill colors are CSS custom properties (`--xfn-pill-bg`, `--xfn-pill-border`, `--xfn-pill-color`) with the same default values. Each relationship class sets them on the pill, so a theme overrides them from a selector such as `.wp-block-xfn-blogroll .xfn-pill`.
+* **Editor previews.** The Relationship Badge sits in the content column instead of at the page edge. Both blocks show a server-rendered preview in the editor.
+* **Post privacy.** The Blogroll, Relationship Badge, Relationship Directory and `xfn/get-relationships` list links only from published, password-free, publicly viewable posts, and stop listing a post as soon as it changes status. The REST API returns `_xfn_relationships` for a password-protected post only to users who can edit it. `xfn/get-meta-relationships` and `xfn/get-relationships` with a `post_id` refuse a non-public post for every caller.
+* **Front-end script.** The package drops `build/view.js`. No page used it because WordPress never registered the block that requested it.
 
-= 1.0.7 =
-* Fixed: the 1.0.6 throttle on `xfn/suggest-relationship` incremented its counter before checking whether an AI client was available, so it also capped the free local heuristics. It now increments only inside the AI branch, immediately before the provider call — heuristic-only suggestions are never counted or limited. That branch only runs on a site that supplies a `wp_ai_client()` function; WordPress core does not ship one (core ships `wp_ai_client_prompt()`), so this throttle and the prompt quoting below are defense in depth for sites that add that integration themselves, not a fix for a live exposure.
-* Fixed: the per-user cap used a sliding window that reset on every request, so a caller who kept requesting could never actually be capped for a full hour. It now uses an hour-bucket key, capping at 20 requests per clock hour.
-* Fixed: the `context` input reaching the AI prompt was truncated with `substr()`, which counts bytes and could cut a multi-byte character in half. It now uses `mb_substr()`, truncating by character instead.
+### 1.1.2
 
-= 1.0.6 =
-* Fixed: `xfn/suggest-relationship` required only `read`, so any authenticated user could trigger the AI provider call behind it. It now requires `edit_posts`, matching the plugin's other content abilities.
-* Fixed: `xfn/suggest-relationship` now caps callers at 20 requests per hour per user, returning a 429 error once the limit is hit.
-* Fixed: the `url` and `context` inputs reaching the AI prompt are now sanitized, and `context` is capped at 500 characters with quote marks and line breaks stripped, closing a prompt-injection path.
+* **User guide.** The guide covers the three blocks, tooltips, Outpost and MCP. It corrects two details about how the plugin works. WordPress 7.0 and later load tooltip assets on public pages, and `_xfn_relationships` stores a copy of the relationships in post metadata.
+* **Requirements.** The README, CONTRIBUTING and SUPPORT files now state WordPress 6.9+, PHP 8.2+ and Node.js 18.12+.
+* **Screenshots.** New screenshots 1, 5, 6 and 7 show the current demo page, Blogroll, Relationship Badge and Relationship Directory.
+* **Directory release.** This is the first WordPress.org release since 1.0.5, so it also delivers everything in 1.1.0 (GitHub only) through 1.1.1. No code changes.
 
-= 1.0.5 =
-**Compatibility with WordPress 7.1, and the Abilities API integration actually registers.**
+### 1.1.1
 
-* Changed: tested up to WordPress 7.1. Verified on 7.1 with PHP 8.2 — the test suite, static analysis and coding standards all pass, every ability registers, the blocks and editor scripts load with their dependencies resolved, and no notices or deprecations are raised. The minimum is still WordPress 6.9.
-* Fixed: the four meta-backed XFN abilities never registered. Their names used underscores, which WordPress core rejects, so each was silently refused unless you had WP_DEBUG on. They are now xfn/set-meta-relationships, xfn/get-meta-relationships, xfn/add-meta-relationship and xfn/remove-meta-relationship.
-* Fixed: the five content abilities passed a property WordPress core does not recognise, which made core log a warning on every request that touched the abilities registry.
-* Fixed: three abilities were exposed to MCP clients as resources without the address a resource needs, so every page load logged three errors. Two of them need input a resource read cannot carry and are now tools; the third resolves at xfn://relationships.
-* Fixed: the MCP integration advertised abilities that had failed to register, producing one error per name in the adapter's logs. It now advertises only what is actually registered.
-* Changed: the activation check now requires PHP 8.2, matching what the plugin has declared since 1.0.4. It previously checked for 7.4 and would show you the wrong version in its error message.
-* Removed: a duplicate meta-backed validate_relationships ability. Use xfn/validate-relationships, which runs the same checks.
+* **Public read access.** The three read abilities (`xfn/get-relationships`, `xfn/validate-relationships`, `xfn/get-meta-relationships`) are now available to MCP clients through the MCP Adapter's default server on every site. Writes and `xfn/suggest-relationship` (which can call an AI provider) are explicitly kept off MCP.
+* **WP Pinch.** Previously, activating WP Pinch made every XFN ability available through MCP, including the ones that edit posts. The plugin no longer uses that integration.
+* **Version numbers.** 1.1.1 follows the GitHub-only v1.1.0 release of 2026-07-03. Releases 1.0.6 to 1.0.8 came after it, so this release moves the version above every published one.
 
-= 1.0.4 =
+### 1.0.8
 
-**Everything since 1.0.3, consolidated.** The 1.1.0 release was GitHub-only and never reached WordPress.org; the public numbering continues from 1.0.3. Full per-release history lives in CHANGELOG.md on GitHub.
+* **Directory search.** The Relationship Directory's search field now has an associated `<label>` instead of relying on the placeholder alone.
+* **Tooltip labels.** Frontend tooltips are now linked to their anchor with `aria-describedby`, and stay hidden before hydration and with JavaScript disabled via a literal `hidden` attribute alongside the existing Interactivity binding.
+* **Pointer and keyboard use.** Tooltips no longer disappear when the pointer moves from the link onto them. The hover handlers moved to the wrapping element and `pointer-events: none` was removed, and long tooltips now wrap instead of overflowing (WCAG 1.4.13 hoverable content).
+* **Family labels.** The family-relationship pills (child, parent, sibling, spouse, kin) now use a darker orange (#9a3f00) and a larger 0.75rem size, bringing their contrast up to WCAG AA for small text.
+* **Directory filters.** The Relationship Directory's filter chips now report their pressed state via `aria-pressed`, meet the 24x24px minimum target size, and a screen-reader-only status region announces how many relationships are shown as filters change.
+* **URL labels.** Links whose visible text was a bare URL (Blogroll, Relationship Directory, Relationship Badge) now show the host and path instead, while the underlying `href` is unchanged.
 
-* Added: Outpost integration — relationships written by Outpost's Micropub mp-xfn bridge are consumed automatically and mirrored into XFN metadata and rel attributes
-* Fixed: tooltips work again — the Interactivity view module was missing from 1.0.3 builds, leaving tooltips inert on every install
-* Fixed: links nested inside multiple block levels are no longer wrapped with duplicate tooltip markup
-* Fixed: relationship metadata is no longer dropped when saving posts offline or with unresolvable link hosts
-* Fixed: readme header uses the standard Contributors field, so the WordPress.org listing shows the plugin author again
-* Fixed: the editor scripts declared by the Blogroll, Relationship Badge, and Relationship Directory blocks now actually ship — earlier builds never emitted them
-* Fixed: build system rebuilt on the @wordpress/scripts native script-modules support; clean checkouts build again
-* Removed: the "Floating Toolbar Button" setting — the button it promised was never implemented, so the checkbox did nothing; the Link Advanced panel and Inspector Controls cover the same relationships
-* Removed: an unused editor nonce
-* Changed: requires WordPress 6.9 or newer; tested up to 7.0
-* Changed: the distributed plugin ships compiled build output only; uncompiled source lives in the GitHub repository
+### 1.0.7
 
-= 1.0.3 =
-* Fixed: WordPress Playground blueprint now works correctly with proper JSON structure
-* Fixed: Demo page now publishes (not draft) and lands at /xfn-demo/ for immediate access
-* Fixed: Button blocks now correctly include rel attribute in rendered HTML
-* Fixed: Content filters disabled to preserve XFN rel attributes in demo
-* Improved: Enhanced demo content with visual indicators, testing instructions, and results table
-* Improved: Better inline link examples showing multiple XFN attributes working together
-* Technical: Blueprint uses runPHPWithOptions with environment variables (Playground best practice)
-* Technical: Added login: true for automatic authentication in Playground demo
-* Technical: CORS-enabled development server for local blueprint testing
+* **Suggestion limits.** Local suggestions no longer count toward the limit on `xfn/suggest-relationship`. Only a call to an AI provider uses the allowance. In this version, AI calls and prompt quoting require a site that supplies `wp_ai_client()`. WordPress supplies `wp_ai_client_prompt()` instead.
+* **Rate limit window.** The per-user cap used a sliding window that reset on every request, so a caller who kept requesting could never actually be capped for a full hour. It now uses an hour-bucket key, capping at 20 requests per clock hour.
+* **Suggestion context.** The `context` input reaching the AI prompt was truncated with `substr()`, which counts bytes and could cut a multi-byte character in half. It now uses `mb_substr()`, truncating by character instead.
 
-= 1.0.2 =
-* Added: Full embed block support (YouTube, Twitter, WordPress embeds, etc.)
-* Added: Server-side filter to output XFN attributes on frontend for embed blocks
-* Added: WordPress Playground blueprint for live preview on WordPress.org
-* Added: Comprehensive demo post with inline links, buttons, and embeds showing multiple XFN attributes
-* Fixed: Blueprint.json now in correct location for WordPress.org Playground integration
-* Fixed: Embed blocks now properly output XFN relationships to frontend HTML (rel or data-xfn-rel)
-* Updated: Documentation to include embed block support throughout
-* Updated: Inspector Controls now support core/embed block type
-* Technical: Added xfn_render_embed_block() filter hooking into render_block
+### 1.0.6
 
-= 1.0.1 =
-* Fixed: Corrected plugin naming throughout - now consistently uses "Link Extension for XFN"
-* Fixed: Installation directory path in readme (xfn-link-extension → link-extension-for-xfn)
-* Fixed: Settings menu now displays as "Settings → Link Extension for XFN"
-* Fixed: Changed Contributors to Developers in plugin header for proper WordPress.org display
-* Updated: All documentation and user-facing strings to use correct plugin name
-* Updated: Error messages and console logs to reference correct settings path
+* **Suggestion permissions.** `xfn/suggest-relationship` required only `read`, so any authenticated user could trigger the AI provider call behind it. It now requires `edit_posts`, matching the plugin's other content abilities.
+* **Request limits.** `xfn/suggest-relationship` now caps callers at 20 requests per hour per user, returning a 429 error once the limit is hit.
+* **URL and context.** The `url` and `context` inputs reaching the AI prompt are now sanitized, and `context` is capped at 500 characters with quote marks and line breaks stripped, closing a prompt-injection path.
 
-= 1.0.0 =
-* Initial release with full XFN 1.1 specification support
-* Dual interface integration: Inspector Controls and Link Advanced Panel
-* Modern collapsible interface design with smooth animations
-* Count badges for quick relationship status overview
-* Seamless integration with WordPress native link interface
-* Complete accessibility implementation with WCAG 2.2 AA compliance
-* Support for all link-supporting blocks in Gutenberg editor
-* Visual relationship pills with color-coded categories
-* Intelligent mutual exclusivity and multi-selection handling
-* Comprehensive keyboard navigation and screen reader support
-* Collapsible sections with proper ARIA states and focus management
-* Performance optimized with lazy loading and minimal bundle size
-* Preservation of existing rel attributes (nofollow, noopener)
-* Extensive internationalization with translation-ready strings
-* Responsive design with mobile-friendly collapsible toggles
-* High contrast mode support for enhanced accessibility
+### 1.0.5
 
-## Documentation
+* **WordPress 7.1.** Tested up to WordPress 7.1. Verified on 7.1 with PHP 8.2. The test suite, static analysis and coding standards all pass, every ability registers, the blocks and editor scripts load with their dependencies resolved, and no notices or deprecations are raised. The minimum is still WordPress 6.9.
+* **Relationship metadata.** The four meta-backed XFN abilities never registered. Their names used underscores, which WordPress core rejects, so each was silently refused unless you had WP_DEBUG on. They are now xfn/set-meta-relationships, xfn/get-meta-relationships, xfn/add-meta-relationship and xfn/remove-meta-relationship.
+* **Content abilities.** The five content abilities passed a property WordPress core does not recognise, which made core log a warning on every request that touched the abilities registry.
+* **MCP access.** Three abilities were exposed to MCP clients as resources without the address a resource needs, so every page load logged three errors. Two of them need input a resource read cannot carry and are now tools. The third resolves at xfn://relationships.
+* **MCP registration.** The MCP integration advertised abilities that had failed to register, producing one error per name in the adapter's logs. It now advertises only what is actually registered.
+* **PHP requirement.** The activation check now requires PHP 8.2, matching what the plugin has declared since 1.0.4. It previously checked for 7.4 and would show you the wrong version in its error message.
+* **Duplicate validation.** Use `xfn/validate-relationships` for the same checks as the retired `validate_relationships` ability.
 
-Full user documentation — installation, settings, common tasks, blocks, troubleshooting, privacy — lives at [courtneyr-dev.github.io/link-extension-for-xfn](https://courtneyr-dev.github.io/link-extension-for-xfn/).
+### 1.0.4
 
-*Testing on a disposable site:* Use the [XFN relationship test cases](https://github.com/courtneyr-dev/indieweb-test-data/tree/main/cases/xfn) to import synthetic examples.
+* **Version numbers.** The directory continued from 1.0.3. Version 1.1.0 was a GitHub-only release. [Compare the GitHub releases](https://github.com/courtneyr-dev/link-extension-for-xfn/blob/main/CHANGELOG.md).
+* **Outpost.** Relationships written by Outpost's Micropub mp-xfn bridge are consumed automatically and mirrored into XFN metadata and rel attributes.
+* **Tooltip loading.** The download includes the Interactivity module that was missing from 1.0.3. Readers can see tooltips again.
+* **Nested links.** Links nested inside multiple block levels are no longer wrapped with duplicate tooltip markup.
+* **Saved relationships.** Relationship metadata is no longer dropped when saving posts offline or with unresolvable link hosts.
+* **Contributor credits.** Readme header uses the standard Contributors field, so the WordPress.org listing shows the plugin author again.
+* **Editor scripts.** The editor scripts declared by the Blogroll, Relationship Badge, and Relationship Directory blocks now actually ship. Earlier builds never emitted them.
+* **Build tools.** Build system rebuilt on the @wordpress/scripts native script-modules support. Clean checkouts build again.
+* **Floating Toolbar Button.** The checkbox had no effect and is gone. Open Advanced in the link popover or use Inspector Controls to set a relationship.
+* **Editor requests.** The editor no longer generates an unused nonce.
+* **WordPress requirement.** Requires WordPress 6.9 or newer. Tested up to 7.0.
+* **Distribution files.** The distributed plugin ships compiled build output only. Uncompiled source lives in the GitHub repository.
+
+### 1.0.3
+
+* **Playground demo.** The corrected blueprint signs you in and opens the published example at `/xfn-demo/`. It preserves relationship tags while creating the examples.
+* **Button links.** The rendered HTML now includes the `rel` attribute.
+* **Examples.** The demo shows combinations of XFN values alongside instructions and a results table. The development setup supports cross-origin requests.
+
+### 1.0.2
+
+* **Embedded media.** You can edit relationships on Embed blocks in the sidebar. A server-side filter adds the XFN attributes to the published markup.
+* **Playground.** The blueprint opens a demonstration of inline links and linked blocks. The guide now includes Embed examples.
+
+### 1.0.1
+
+* **Plugin name.** The settings menu, help text and error messages now use Link Extension for XFN. The installation instructions use the plugin’s directory name.
+* **Credits.** Updated the wording for the developer credits.
+
+### 1.0.0
+
+* **XFN 1.1 relationships.** Use the WordPress link editor for inline links or the Inspector for a block link. Tags keep existing `rel` values such as `nofollow` and `noopener`.
+* **Relationship choices.** Collapsible sections group the choices and count your selections. The controls prevent incompatible combinations and show the relationships you chose.
+* **Keyboard and display.** The controls support keyboard navigation, focus management and high-contrast displays. Labels are ready for translation, and the sections collapse on small screens.
 
 == Upgrade Notice ==
 
@@ -482,19 +405,19 @@ Documentation and screenshots only. Sites coming from 1.0.x also get 1.1.1, whic
 
 == Installation ==
 
-1. Upload the plugin files to the `/wp-content/plugins/link-extension-for-xfn` directory, or install the plugin through the WordPress plugins screen directly.
-2. Activate the plugin through the 'Plugins' screen in WordPress
-3. No configuration required - XFN options will immediately appear in:
-   - **Link Advanced Panel** (Always available): Collapsible XFN section in the Advanced area of link popovers for inline links
-   - **Inspector Controls** (Optional): Panel in the block sidebar for Button, Image, Navigation Link, Site Logo, Post Title, Query Title, and Embed blocks, plus other blocks with a link URL attribute - enable in Settings → Link Extension for XFN
-4. Start adding relationship context to your links using the intuitive collapsible interface
+1. In the WordPress dashboard, open **Plugins → Add Plugin**.
+2. Search for **Link Extension for XFN**. Select **Install Now**, then **Activate**.
+3. Open a draft with a text link. Select the link and open **Advanced → XFN** (3).
+4. For links on entire blocks, turn on **Inspector Controls** under **Settings → Link Extension for XFN** (2).
+
+For a disposable test site, [import the XFN relationship examples](https://github.com/courtneyr-dev/indieweb-test-data/tree/main/cases/xfn).
 
 == Screenshots ==
 
-1. The demo page from the WordPress Playground blueprint, with a tooltip showing the relationships on an XFN link
-2. The settings page (Settings → Link Extension for XFN) with the Inspector Controls option and the always-on Advanced panel note
-3. Link popover Advanced section with the collapsible XFN area - tag an inline link without leaving the popover, with a count badge and relationship button groups
-4. XFN Relationships sidebar panel for block-level links like Buttons, with radio and checkbox groups and selected relationship pills
-5. XFN Blogroll block grouping every tagged link on the site under relationship headings with counts
-6. Relationship Badge block showing one URL with its XFN relationship pills
-7. The Relationship Directory with the friend filter selected. Only the links for Alex and Sam appear.
+1. Focus on a link in the Playground example to see the relationships in a tooltip.
+2. Link Extension for XFN settings with the optional Inspector Controls switch.
+3. Advanced link settings with XFN choices and a count of the selected relationships.
+4. A Button block with Friend, Met and Colleague selected in the sidebar.
+5. XFN Blogroll groups links by relationship and shows the number in each group.
+6. Relationship Badge lists the relationships for one URL.
+7. The Friend filter narrows the Relationship Directory to Alex and Sam.
