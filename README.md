@@ -91,7 +91,7 @@ Use the [XFN relationship test cases](https://github.com/courtneyr-dev/indieweb-
 Comprehensive user guides are available in the [`docs/`](docs/) directory:
 
 - **[Getting Started](docs/README.md)** - Quick start guide and XFN overview
-- **[Plugin Settings](docs/settings.md)** - Configure where XFN options appear
+- **[Plugin Settings](docs/src/content/docs/settings.md)** - Configure where XFN options appear
 - **[Paragraph Links](docs/paragraph-links.md)** - Add XFN to inline text links
 - **[Button Links](docs/button-links.md)** - Add XFN to Button blocks
 - **[Image Links](docs/image-links.md)** - Add XFN to clickable images
