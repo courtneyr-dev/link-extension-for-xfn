@@ -10,6 +10,8 @@
  * License:           GPLv2 or later
  * License URI:       https://www.gnu.org/licenses/gpl-2.0.html
  * Text Domain:       link-extension-for-xfn
+ * GitHub Plugin URI: courtneyr-dev/link-extension-for-xfn
+ * Primary Branch:    main
  *
  * @package LinkExtensionForXFN
  */
